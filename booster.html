@@ -213,6 +213,20 @@
       line-height: 1.45;
     }
     .error-msg { color: #f87171; font-size: 0.95rem; }
+    .plafond-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .plafond-value {
+      font-family: 'Poppins', sans-serif;
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1.1;
+    }
+    #deplafondBox { margin-top: 12px; }
     footer {
       text-align: center;
       padding: 20px;
@@ -289,6 +303,35 @@
       </div>
     </section>
 
+    <section class="card" aria-labelledby="plafond-title">
+      <h2 id="plafond-title">Plafond de primes</h2>
+      <div class="form-grid">
+        <div class="field">
+          <label for="plafond">Plafond de primes du mois (35 h, sans absence)</label>
+          <input id="plafond" type="text" inputmode="decimal" value="950" autocomplete="off" aria-describedby="plafond-hint">
+          <span class="hint" id="plafond-hint">En euros. Varie selon le magasin et le mois. Même prorata que les paliers (ETC × présence).</span>
+        </div>
+        <div class="field">
+          <label for="primesFaites">Primes faites ce mois (€)</label>
+          <input id="primesFaites" type="text" inputmode="decimal" value="" placeholder="Optionnel" autocomplete="off" aria-describedby="primes-hint">
+          <span class="hint" id="primes-hint">Laisser vide pour ignorer le déplafonnement</span>
+        </div>
+      </div>
+      <div id="plafondOut" hidden>
+        <div class="plafond-grid">
+          <div>
+            <div class="detail-label">Plafond proratisé</div>
+            <div class="plafond-value" id="plafondEuros"></div>
+          </div>
+          <div>
+            <div class="detail-label">Perte par rapport au plafond plein</div>
+            <div class="plafond-value" id="plafondPerte"></div>
+          </div>
+        </div>
+        <div class="suivi" id="deplafondBox" hidden></div>
+      </div>
+    </section>
+
     <div id="errorBox" class="error-msg" hidden></div>
 
     <div id="results" hidden>
@@ -341,6 +384,11 @@
       var hasVendus = vendus != null && vendus !== "" && isFinite(vendus);
       if (hasVendus && vendus < 0) hasVendus = false;
 
+      var plafond = input.plafond;
+      var primes = input.primesFaites;
+      var hasPlafond = plafond != null && plafond !== "" && isFinite(plafond) && plafond >= 0;
+      var hasPrimes = primes != null && primes !== "" && isFinite(primes) && primes >= 0;
+
       var heuresJour = contrat / joursSemaine;
       var heuresDeduites = Math.max(0, joursAbsence * heuresJour + heuresExtra);
       var heuresTheoriques = contrat * WEEKS_PER_MONTH;
@@ -376,6 +424,15 @@
         }
       }
 
+      var plafondProrata = null;
+      var plafondPerte = null;
+      var deplafond = null;
+      if (hasPlafond) {
+        plafondProrata = excelRound(plafond * etc * presence);
+        plafondPerte = Math.max(0, excelRound(plafond) - plafondProrata);
+        if (hasPrimes) deplafond = excelRound(primes) - plafondProrata;
+      }
+
       return {
         ok: true,
         heuresJour: heuresJour,
@@ -386,7 +443,11 @@
         paliers: paliers,
         palierActuel: palierActuel,
         palierActuelLabel: palierActuelLabel,
-        vendus: hasVendus ? vendus : null
+        vendus: hasVendus ? vendus : null,
+        hasPlafond: hasPlafond,
+        plafondProrata: plafondProrata,
+        plafondPerte: plafondPerte,
+        deplafond: deplafond
       };
     }
 
@@ -411,16 +472,40 @@
     function fmtPct(n) {
       return (n * 100).toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).replace(".", ",") + " %";
     }
+    function fmtEuro(n) {
+      return n.toLocaleString("fr-FR", {
+        style: "currency",
+        currency: "EUR",
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0
+      });
+    }
+
+    var PLAFOND_KEY = "boost-plafond-primes";
 
     var elContrat = document.getElementById("contrat");
     var elAbs = document.getElementById("joursAbsence");
     var elExtra = document.getElementById("heuresExtra");
     var elVendus = document.getElementById("infinityVendus");
+    var elPlafond = document.getElementById("plafond");
+    var elPrimes = document.getElementById("primesFaites");
     var errorBox = document.getElementById("errorBox");
     var results = document.getElementById("results");
     var palierCards = document.getElementById("palierCards");
     var suiviBox = document.getElementById("suiviBox");
     var detailGrid = document.getElementById("detailGrid");
+    var plafondOut = document.getElementById("plafondOut");
+    var plafondEuros = document.getElementById("plafondEuros");
+    var plafondPerte = document.getElementById("plafondPerte");
+    var deplafondBox = document.getElementById("deplafondBox");
+
+    try {
+      var savedPlafond = localStorage.getItem(PLAFOND_KEY);
+      if (savedPlafond != null && String(savedPlafond).trim() !== "") {
+        var savedPlafondNum = parseNum(savedPlafond, NaN);
+        if (isFinite(savedPlafondNum) && savedPlafondNum >= 0) elPlafond.value = String(savedPlafond).trim();
+      }
+    } catch (e) {}
 
     function joursSemaine() {
       var checked = document.querySelector('input[name="joursSemaine"]:checked');
@@ -434,17 +519,24 @@
       var rawVendus = String(elVendus.value || "").trim();
       var vendus = rawVendus === "" ? null : parseNum(rawVendus, NaN);
       if (rawVendus !== "" && !isFinite(vendus)) vendus = NaN;
+      var plafond = parseNum(elPlafond.value, NaN);
+      var rawPrimes = String(elPrimes.value || "").trim();
+      var primes = rawPrimes === "" ? null : parseNum(rawPrimes, NaN);
+      if (rawPrimes !== "" && !isFinite(primes)) primes = NaN;
 
       var out = computeBoost({
         contrat: contrat,
         joursSemaine: joursSemaine(),
         joursAbsence: isFinite(abs) ? abs : 0,
         heuresExtra: isFinite(extra) ? extra : 0,
-        infinityVendus: vendus
+        infinityVendus: vendus,
+        plafond: plafond,
+        primesFaites: primes
       });
 
       if (!out.ok) {
         results.hidden = true;
+        plafondOut.hidden = true;
         errorBox.hidden = false;
         errorBox.textContent = "Indique un nombre d’heures de contrat supérieur à 0 pour calculer les paliers.";
         return;
@@ -515,6 +607,35 @@
       detailGrid.innerHTML = details.map(function (d) {
         return '<div><div class="detail-label">' + d[0] + '</div><div class="detail-value">' + d[1] + "</div></div>";
       }).join("");
+
+      if (!out.hasPlafond) {
+        plafondOut.hidden = true;
+        deplafondBox.hidden = true;
+        deplafondBox.innerHTML = "";
+      } else {
+        plafondOut.hidden = false;
+        plafondEuros.textContent = fmtEuro(out.plafondProrata);
+        plafondPerte.textContent = fmtEuro(out.plafondPerte);
+        if (out.deplafond == null) {
+          deplafondBox.hidden = true;
+          deplafondBox.innerHTML = "";
+        } else if (out.deplafond > 0) {
+          deplafondBox.hidden = false;
+          deplafondBox.innerHTML = "Déplafonnement : <strong>+" + fmtEuro(out.deplafond) + "</strong> au-dessus du plafond";
+        } else {
+          deplafondBox.hidden = false;
+          deplafondBox.innerHTML = "Déplafonnement : il reste <strong>" + fmtEuro(-out.deplafond) + "</strong> pour atteindre le plafond";
+        }
+      }
+    }
+
+    function rememberPlafond() {
+      try {
+        var raw = String(elPlafond.value || "").trim();
+        var n = parseNum(raw, NaN);
+        if (raw !== "" && isFinite(n) && n >= 0) localStorage.setItem(PLAFOND_KEY, raw);
+        else localStorage.removeItem(PLAFOND_KEY);
+      } catch (e) {}
     }
 
     ["input", "change"].forEach(function (evt) {
@@ -522,6 +643,11 @@
       elAbs.addEventListener(evt, render);
       elExtra.addEventListener(evt, render);
       elVendus.addEventListener(evt, render);
+      elPlafond.addEventListener(evt, function () {
+        rememberPlafond();
+        render();
+      });
+      elPrimes.addEventListener(evt, render);
       document.querySelectorAll('input[name="joursSemaine"]').forEach(function (r) {
         r.addEventListener(evt, render);
       });
