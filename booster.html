@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>Boost Infinity — Proratisation des paliers</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@700;800;900&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { font-family: 'Roboto', sans-serif; }
+    body {
+      background-color: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: #1e293b;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 2px solid #e55300;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    }
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #e55300;
+      text-decoration: none;
+    }
+    .brand-badge {
+      background: #e55300;
+      color: white;
+      padding: 3px 9px;
+      border-radius: 20px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .back-link {
+      color: #94a3b8;
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      white-space: nowrap;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+    .back-link:hover { color: #e55300; }
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 24px 16px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .page-title h1 {
+      font-family: 'Poppins', sans-serif;
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 6px;
+    }
+    .page-title p { color: #94a3b8; font-size: 0.95rem; line-height: 1.45; }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .card h2 {
+      font-family: 'Poppins', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+      color: #fff;
+    }
+    .field { margin-bottom: 16px; }
+    .field:last-child { margin-bottom: 0; }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+    .hint {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 400;
+      color: #64748b;
+      margin-top: 4px;
+    }
+    input[type="number"], input[type="text"] {
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 1.05rem;
+      font-weight: 500;
+    }
+    input[type="number"]:focus, input[type="text"]:focus {
+      outline: none;
+      border-color: #e55300;
+      box-shadow: 0 0 0 3px rgba(229, 83, 0, 0.25);
+    }
+    .seg {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .seg input { position: absolute; opacity: 0; pointer-events: none; }
+    .seg label {
+      margin: 0;
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .seg input:checked + label {
+      background: #e55300;
+      border-color: #e55300;
+      color: #fff;
+    }
+    .seg input:focus-visible + label {
+      box-shadow: 0 0 0 3px rgba(229, 83, 0, 0.25);
+    }
+    .paliers {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .palier {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-height: 120px;
+    }
+    .palier.atteint {
+      border-color: #16a34a;
+      background: rgba(22, 163, 74, 0.12);
+    }
+    .palier.actuel {
+      border-color: #e55300;
+      box-shadow: 0 0 0 1px #e55300;
+    }
+    .palier.prochain { border-color: #f59e0b; }
+    .palier-pct {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #94a3b8;
+    }
+    .palier.atteint .palier-pct { color: #4ade80; }
+    .palier.actuel .palier-pct { color: #e55300; }
+    .palier-n {
+      font-family: 'Poppins', sans-serif;
+      font-size: 2rem;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1.1;
+    }
+    .palier-unit { font-size: 0.85rem; color: #94a3b8; }
+    .palier-rest { font-size: 0.8rem; color: #cbd5e1; margin-top: auto; padding-top: 8px; }
+    .suivi {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 16px 20px;
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+    .suivi strong { color: #e55300; }
+    .details {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 16px;
+    }
+    .detail-label { font-size: 0.75rem; color: #94a3b8; }
+    .detail-value { font-size: 0.95rem; font-weight: 700; color: #fff; }
+    .note {
+      font-size: 0.8rem;
+      color: #fdba74;
+      line-height: 1.45;
+    }
+    .error-msg { color: #f87171; font-size: 0.95rem; }
+    footer {
+      text-align: center;
+      padding: 20px;
+      background: #1e293b;
+      color: #64748b;
+      font-size: 0.8rem;
+      border-top: 1px solid #334155;
+    }
+    @media (min-width: 720px) {
+      header { padding: 20px 40px; }
+      .brand-logo { font-size: 1.4rem; }
+      main { padding: 40px 20px 60px; gap: 24px; }
+      .page-title h1 { font-size: 2rem; }
+      .paliers { grid-template-columns: repeat(4, 1fr); }
+      .details { grid-template-columns: repeat(5, 1fr); }
+      .form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px 24px;
+      }
+      .form-grid .field { margin-bottom: 0; }
+      .form-grid .wide { grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand-logo" href="index.html">
+      <span>🏷️ BOULANGER</span>
+      <span class="brand-badge">Magasin</span>
+    </a>
+    <a class="back-link" href="index.html">← Portail</a>
+  </header>
+
+  <main>
+    <div class="page-title">
+      <h1>Boost Infinity</h1>
+      <p>Plus tu vends d’Infinity, plus le booster sur tes primes augmente. Les objectifs se proratisent selon tes heures de contrat et tes absences.</p>
+    </div>
+
+    <section class="card" aria-labelledby="saisie-title">
+      <h2 id="saisie-title">Ta situation</h2>
+      <div class="form-grid">
+        <div class="field">
+          <label for="contrat">Heures de contrat / semaine</label>
+          <input id="contrat" type="text" inputmode="decimal" value="35" autocomplete="off" aria-describedby="contrat-hint">
+          <span class="hint" id="contrat-hint">Temps complet = 35 h</span>
+        </div>
+        <div class="field">
+          <span class="label-like" id="jours-label" style="display:block;font-size:0.85rem;font-weight:700;color:#cbd5e1;margin-bottom:6px;">Jours travaillés / semaine</span>
+          <div class="seg" role="radiogroup" aria-labelledby="jours-label">
+            <input type="radio" name="joursSemaine" id="j4" value="4">
+            <label for="j4">4</label>
+            <input type="radio" name="joursSemaine" id="j5" value="5" checked>
+            <label for="j5">5</label>
+            <input type="radio" name="joursSemaine" id="j6" value="6">
+            <label for="j6">6</label>
+          </div>
+        </div>
+        <div class="field">
+          <label for="joursAbsence">Jours d’absence</label>
+          <input id="joursAbsence" type="text" inputmode="decimal" value="0" autocomplete="off" aria-describedby="abs-hint">
+          <span class="hint" id="abs-hint">CP, récup, journée entière (décimales acceptées)</span>
+        </div>
+        <div class="field">
+          <label for="heuresExtra">Heures à déduire en plus</label>
+          <input id="heuresExtra" type="text" inputmode="decimal" value="0" autocomplete="off" aria-describedby="extra-hint">
+          <span class="hint" id="extra-hint">Ex. 1 h de formation sur un jour travaillé</span>
+        </div>
+        <div class="field wide">
+          <label for="infinityVendus">Infinity déjà vendus (optionnel)</label>
+          <input id="infinityVendus" type="text" inputmode="decimal" value="" placeholder="Laisser vide si tu veux seulement les objectifs" autocomplete="off">
+        </div>
+      </div>
+    </section>
+
+    <div id="errorBox" class="error-msg" hidden></div>
+
+    <div id="results" hidden>
+      <div class="paliers" id="palierCards"></div>
+      <div class="suivi" id="suiviBox" hidden></div>
+      <section class="card" aria-labelledby="detail-title">
+        <h2 id="detail-title">Détail du calcul</h2>
+        <div class="details" id="detailGrid"></div>
+      </section>
+      <p class="note">Attention : une semaine de congés payés correspond aux heures de contrat (35 h pour un temps complet). Le mois de référence est calculé en 4,33 semaines, comme dans le tableau d’origine.</p>
+    </div>
+  </main>
+
+  <footer>Outils Magasin Boulanger &bull; Hébergé via GitHub Pages</footer>
+
+  <script>
+  (function () {
+    var BASE_HOURS = 35;
+    var WEEKS_PER_MONTH = 4.33;
+    var PALIERS = [
+      { base: 20, booster: 20 },
+      { base: 30, booster: 40 },
+      { base: 40, booster: 60 },
+      { base: 50, booster: 100 }
+    ];
+
+    function excelRound(n) {
+      if (!isFinite(n)) return n;
+      if (n >= 0) return Math.round(n);
+      return -Math.round(-n);
+    }
+
+    function computeBoost(input) {
+      var contrat = input.contrat;
+      var joursSemaine = input.joursSemaine;
+      var joursAbsence = input.joursAbsence;
+      var heuresExtra = input.heuresExtra;
+      var vendus = input.infinityVendus;
+
+      if (contrat == null || !isFinite(contrat) || contrat <= 0) {
+        return { ok: false, error: "contrat" };
+      }
+      if (joursSemaine == null || !isFinite(joursSemaine) || joursSemaine <= 0) {
+        return { ok: false, error: "joursSemaine" };
+      }
+
+      if (joursAbsence == null || !isFinite(joursAbsence) || joursAbsence < 0) joursAbsence = 0;
+      if (heuresExtra == null || !isFinite(heuresExtra) || heuresExtra < 0) heuresExtra = 0;
+
+      var hasVendus = vendus != null && vendus !== "" && isFinite(vendus);
+      if (hasVendus && vendus < 0) hasVendus = false;
+
+      var heuresJour = contrat / joursSemaine;
+      var heuresDeduites = Math.max(0, joursAbsence * heuresJour + heuresExtra);
+      var heuresTheoriques = contrat * WEEKS_PER_MONTH;
+      var presence = Math.max(0, (heuresTheoriques - heuresDeduites) / heuresTheoriques);
+      var etc = contrat / BASE_HOURS;
+
+      var paliers = PALIERS.map(function (p) {
+        var raw = p.base * etc * presence;
+        var target = excelRound(raw);
+        var restant = hasVendus ? Math.max(0, target - vendus) : null;
+        var atteint = hasVendus ? vendus >= target : false;
+        return {
+          base: p.base,
+          booster: p.booster,
+          raw: raw,
+          target: target,
+          restant: restant,
+          atteint: atteint
+        };
+      });
+
+      var palierActuel = null;
+      var palierActuelLabel = null;
+      if (hasVendus) {
+        if (presence === 0) {
+          palierActuelLabel = "objectifs-nuls";
+        } else {
+          palierActuel = 0;
+          for (var i = 0; i < paliers.length; i++) {
+            if (vendus >= paliers[i].target) palierActuel = paliers[i].booster;
+          }
+          palierActuelLabel = palierActuel === 0 ? "aucun" : String(palierActuel);
+        }
+      }
+
+      return {
+        ok: true,
+        heuresJour: heuresJour,
+        heuresDeduites: heuresDeduites,
+        heuresTheoriques: heuresTheoriques,
+        etc: etc,
+        presence: presence,
+        paliers: paliers,
+        palierActuel: palierActuel,
+        palierActuelLabel: palierActuelLabel,
+        vendus: hasVendus ? vendus : null
+      };
+    }
+
+    window.computeBoost = computeBoost;
+
+    function parseNum(value, emptyValue) {
+      var s = String(value == null ? "" : value).trim().replace(/\s/g, "").replace(",", ".");
+      if (s === "") return emptyValue;
+      var n = Number(s);
+      return isFinite(n) ? n : NaN;
+    }
+
+    function fmtInt(n) {
+      return n.toLocaleString("fr-FR", { maximumFractionDigits: 0 });
+    }
+    function fmtNum(n, max) {
+      return n.toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: max });
+    }
+    function fmtHours(n) {
+      return fmtNum(n, 2) + " h";
+    }
+    function fmtPct(n) {
+      return (n * 100).toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).replace(".", ",") + " %";
+    }
+
+    var elContrat = document.getElementById("contrat");
+    var elAbs = document.getElementById("joursAbsence");
+    var elExtra = document.getElementById("heuresExtra");
+    var elVendus = document.getElementById("infinityVendus");
+    var errorBox = document.getElementById("errorBox");
+    var results = document.getElementById("results");
+    var palierCards = document.getElementById("palierCards");
+    var suiviBox = document.getElementById("suiviBox");
+    var detailGrid = document.getElementById("detailGrid");
+
+    function joursSemaine() {
+      var checked = document.querySelector('input[name="joursSemaine"]:checked');
+      return checked ? Number(checked.value) : 5;
+    }
+
+    function render() {
+      var contrat = parseNum(elContrat.value, NaN);
+      var abs = parseNum(elAbs.value, 0);
+      var extra = parseNum(elExtra.value, 0);
+      var rawVendus = String(elVendus.value || "").trim();
+      var vendus = rawVendus === "" ? null : parseNum(rawVendus, NaN);
+      if (rawVendus !== "" && !isFinite(vendus)) vendus = NaN;
+
+      var out = computeBoost({
+        contrat: contrat,
+        joursSemaine: joursSemaine(),
+        joursAbsence: isFinite(abs) ? abs : 0,
+        heuresExtra: isFinite(extra) ? extra : 0,
+        infinityVendus: vendus
+      });
+
+      if (!out.ok) {
+        results.hidden = true;
+        errorBox.hidden = false;
+        errorBox.textContent = "Indique un nombre d’heures de contrat supérieur à 0 pour calculer les paliers.";
+        return;
+      }
+
+      errorBox.hidden = true;
+      results.hidden = false;
+
+      var nextBooster = null;
+      if (out.vendus != null && out.palierActuelLabel !== "objectifs-nuls") {
+        for (var i = 0; i < out.paliers.length; i++) {
+          if (!out.paliers[i].atteint) { nextBooster = out.paliers[i].booster; break; }
+        }
+      }
+
+      palierCards.innerHTML = out.paliers.map(function (p) {
+        var cls = "palier";
+        if (p.atteint) cls += " atteint";
+        if (out.vendus != null && out.palierActuel === p.booster && out.palierActuelLabel !== "objectifs-nuls") cls += " actuel";
+        if (nextBooster === p.booster) cls += " prochain";
+        var rest = "";
+        if (p.restant != null) {
+          rest = p.atteint
+            ? "Palier atteint"
+            : "Plus que " + fmtInt(p.restant) + " pour ce palier";
+        }
+        return (
+          '<article class="' + cls + '">' +
+            '<div class="palier-pct">Palier ' + p.booster + " %</div>" +
+            '<div class="palier-n">' + fmtInt(p.target) + "</div>" +
+            '<div class="palier-unit">contrats Infinity</div>' +
+            (rest ? '<div class="palier-rest">' + rest + "</div>" : "") +
+          "</article>"
+        );
+      }).join("");
+
+      if (out.vendus == null) {
+        suiviBox.hidden = true;
+        suiviBox.innerHTML = "";
+      } else if (out.palierActuelLabel === "objectifs-nuls") {
+        suiviBox.hidden = false;
+        suiviBox.innerHTML = "Présence nulle ce mois-ci : les objectifs passent à 0. Les heures d’absence dépassent le temps théorique du mois.";
+      } else if (out.palierActuelLabel === "aucun") {
+        var first = out.paliers[0];
+        suiviBox.hidden = false;
+        suiviBox.innerHTML = "Avec <strong>" + fmtInt(out.vendus) + "</strong> Infinity, tu n’as pas encore de palier. Plus que <strong>" + fmtInt(first.restant) + "</strong> pour atteindre 20 %.";
+      } else if (out.palierActuel === 100) {
+        suiviBox.hidden = false;
+        suiviBox.innerHTML = "Avec <strong>" + fmtInt(out.vendus) + "</strong> Infinity, tu as atteint le palier <strong>100 %</strong>.";
+      } else {
+        var parts = ["Avec <strong>" + fmtInt(out.vendus) + "</strong> Infinity, tu es au palier <strong>" + out.palierActuel + " %</strong>."];
+        out.paliers.forEach(function (p) {
+          if (!p.atteint) {
+            parts.push("Plus que <strong>" + fmtInt(p.restant) + "</strong> pour le palier " + p.booster + " %.");
+          }
+        });
+        suiviBox.hidden = false;
+        suiviBox.innerHTML = parts.join(" ");
+      }
+
+      var details = [
+        ["Heures / jour", fmtHours(out.heuresJour)],
+        ["Heures déduites", fmtHours(out.heuresDeduites)],
+        ["Heures théoriques du mois", fmtHours(out.heuresTheoriques)],
+        ["Équivalent ETC", fmtNum(out.etc, 3)],
+        ["Taux de présence", fmtPct(out.presence)]
+      ];
+      detailGrid.innerHTML = details.map(function (d) {
+        return '<div><div class="detail-label">' + d[0] + '</div><div class="detail-value">' + d[1] + "</div></div>";
+      }).join("");
+    }
+
+    ["input", "change"].forEach(function (evt) {
+      elContrat.addEventListener(evt, render);
+      elAbs.addEventListener(evt, render);
+      elExtra.addEventListener(evt, render);
+      elVendus.addEventListener(evt, render);
+      document.querySelectorAll('input[name="joursSemaine"]').forEach(function (r) {
+        r.addEventListener(evt, render);
+      });
+    });
+
+    render();
+  })();
+  </script>
+</body>
+</html>
