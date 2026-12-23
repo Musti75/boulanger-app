@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0">
   <!-- APP_BUILD : garder identique dans ilv.html, test1.html, index.html et version.json -->
   <script>
-    window.APP_BUILD = "20261118-4";
+    window.APP_BUILD = "20261223-1";
     (function () {
       var BUILD = window.APP_BUILD;
       var HOST = "musti75.github.io";
@@ -461,7 +461,7 @@
       print-color-adjust: exact !important;
     }
     .ilv-infinity-right { display: flex; flex-direction: column; align-items: center; justify-content: center; max-width: 55%; }
-    .ilv-infinity-header { font-size: 0.95rem; font-weight: 700; color: #000000; text-align: center; line-height: 1.1; margin-bottom: 6px; width: 100%; }
+    .ilv-infinity-header { font-size: 0.95rem; font-weight: 700; color: #000000; text-align: center; line-height: 1.1; margin-bottom: 6px; width: 100%; overflow-wrap: break-word; word-wrap: break-word; }
     .ilv-infinity-logo-img { max-width: 100%; height: auto; max-height: 100px; object-fit: contain; }
     .ilv-infinity-eco {
       font-size: 1.05rem;
@@ -558,11 +558,25 @@
 
     // Valeur par défaut des nouvelles fiches et des replis vides. Les montants déjà enregistrés ne sont pas réécrits.
     const defaultEcoText = "Dont 3.98€ d'éco-participation";
+    // Ancien libellé réservé aux nouveaux adhérents. Les projets JSON 1.0 / 1.1 restent chargeables : la clé infHeader est inchangée.
+    const defaultInfHeader = 'Pour les porteurs et ouvreurs Infinity*';
+    const legacyInfHeader = 'Pour tout nouvel adhérent au Club INFINITY*';
     // 1.1 ajoute isUnboxed. Les projets 1.0 (sans ce champ) restent chargeables.
     const PROJECT_VERSION = "1.1";
 
     function ecoText(value) {
       return value == null || value === '' ? defaultEcoText : value;
+    }
+
+    function infHeaderText(value) {
+      const normalized = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+      if (!normalized || normalized === legacyInfHeader) return defaultInfHeader;
+      return value;
+    }
+
+    function applyInfHeaderCompat(tab) {
+      if (!tab) return;
+      tab.infHeader = infHeaderText(tab.infHeader);
     }
 
     // Exposition prioritaire : les deux cases ne peuvent pas être vraies en même temps.
@@ -591,7 +605,10 @@
           const parsed = JSON.parse(saved);
           if (parsed.tabs && parsed.tabs.length > 0) {
             tabs = parsed.tabs;
-            tabs.forEach(normalizeStatus);
+            tabs.forEach(tab => {
+              normalizeStatus(tab);
+              applyInfHeaderCompat(tab);
+            });
             nextTabId = parsed.nextTabId || (Math.max(...tabs.map(t => t.id)) + 1);
             activeTabId = parsed.activeTabId || tabs[0].id;
           }
@@ -619,7 +636,7 @@
           valInf: 779,
           ecoSmall: defaultEcoText,
           ecoMed: defaultEcoText,
-          infHeader: 'Pour tout nouvel adhérent au Club INFINITY*',
+          infHeader: defaultInfHeader,
           infEco: defaultEcoText,
           legal: defaultLegalText,
           imgSrc: 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=600&auto=format&fit=crop&q=80',
@@ -715,7 +732,7 @@
                     <div class="ilv-infinity-content">
                       <div class="ilv-infinity-price">${Math.round(finalInfP)}€</div>
                       <div class="ilv-infinity-right">
-                        <div class="ilv-infinity-header">${tab.infHeader}</div>
+                        <div class="ilv-infinity-header">${infHeaderText(tab.infHeader)}</div>
                         <img src="https://boulanger.scene7.com/is/image/Boulanger/Logo_Club_RVB_Cocarde_Infinity_RVB?fmt=png-alpha" class="ilv-infinity-logo-img">
                       </div>
                     </div>
@@ -778,7 +795,7 @@
         valInf: 600,
         ecoSmall: defaultEcoText,
         ecoMed: defaultEcoText,
-        infHeader: 'Pour tout nouvel adhérent au Club INFINITY*',
+        infHeader: defaultInfHeader,
         infEco: defaultEcoText,
         legal: defaultLegalText,
         imgSrc: 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=600&auto=format&fit=crop&q=80',
@@ -877,7 +894,7 @@
                 <div class="ilv-infinity-content">
                   <div class="ilv-infinity-price">${Math.round(finalInfP)}€</div>
                   <div class="ilv-infinity-right">
-                    <div class="ilv-infinity-header">${tab.infHeader}</div>
+                    <div class="ilv-infinity-header">${infHeaderText(tab.infHeader)}</div>
                     <img src="https://boulanger.scene7.com/is/image/Boulanger/Logo_Club_RVB_Cocarde_Infinity_RVB?fmt=png-alpha" class="ilv-infinity-logo-img">
                   </div>
                 </div>
@@ -914,8 +931,13 @@
         try {
           const projectData = JSON.parse(e.target.result);
           // 1.0 et 1.1 : les montants d'éco-participation du fichier sont conservés tels quels.
+          // L'ancien en-tête Infinity par défaut est remplacé ; un texte personnalisé est conservé.
           if (projectData.tabs && Array.isArray(projectData.tabs)) {
             tabs = projectData.tabs;
+            tabs.forEach(tab => {
+              normalizeStatus(tab);
+              applyInfHeaderCompat(tab);
+            });
             activeTabId = projectData.activeTabId || tabs[0].id;
             nextTabId = projectData.nextTabId || (tabs.length + 1);
             selectedTabIds.clear();
