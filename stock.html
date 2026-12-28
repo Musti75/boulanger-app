@@ -47,12 +47,26 @@
             flex-shrink: 0;
         }
         #pdfPrintSheet { display: none; }
+        .tab-btn[aria-selected="true"] {
+            background: #2563eb;
+            color: #fff;
+            box-shadow: 0 1px 2px rgba(37, 99, 235, 0.25);
+        }
+        .compare-kpi[aria-pressed="true"] {
+            outline: 2px solid #2563eb;
+            outline-offset: 1px;
+        }
         @media print {
-            body.printing-selection { background: #fff !important; }
-            body.printing-selection * { visibility: hidden; }
+            body.printing-selection,
+            body.printing-compare { background: #fff !important; }
+            body.printing-selection *,
+            body.printing-compare * { visibility: hidden; }
             body.printing-selection #pdfPrintSheet,
-            body.printing-selection #pdfPrintSheet * { visibility: visible; }
-            body.printing-selection #pdfPrintSheet {
+            body.printing-selection #pdfPrintSheet *,
+            body.printing-compare #pdfPrintSheet,
+            body.printing-compare #pdfPrintSheet * { visibility: visible; }
+            body.printing-selection #pdfPrintSheet,
+            body.printing-compare #pdfPrintSheet {
                 display: block !important;
                 position: absolute;
                 left: 0;
@@ -62,35 +76,43 @@
                 color: #111;
                 padding: 0;
             }
-            body.printing-selection #pdfPrintSheet h1 {
+            body.printing-selection #pdfPrintSheet h1,
+            body.printing-compare #pdfPrintSheet h1 {
                 font-size: 18px;
                 margin: 0 0 4px;
             }
-            body.printing-selection #pdfPrintSheet .meta {
+            body.printing-selection #pdfPrintSheet .meta,
+            body.printing-compare #pdfPrintSheet .meta {
                 margin: 0 0 12px;
                 font-size: 12px;
                 color: #333;
             }
-            body.printing-selection #pdfPrintSheet table {
+            body.printing-selection #pdfPrintSheet table,
+            body.printing-compare #pdfPrintSheet table {
                 width: 100%;
                 border-collapse: collapse;
                 font-size: 11px;
             }
             body.printing-selection #pdfPrintSheet th,
-            body.printing-selection #pdfPrintSheet td {
+            body.printing-selection #pdfPrintSheet td,
+            body.printing-compare #pdfPrintSheet th,
+            body.printing-compare #pdfPrintSheet td {
                 border: 1px solid #ccc;
                 padding: 4px 6px;
                 text-align: left;
                 vertical-align: top;
             }
-            body.printing-selection #pdfPrintSheet th {
+            body.printing-selection #pdfPrintSheet th,
+            body.printing-compare #pdfPrintSheet th {
                 background: #2563eb;
                 color: #fff;
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
             }
-            body.printing-selection #pdfPrintSheet .r { text-align: right; }
-            body.printing-selection #pdfPrintSheet .c { text-align: center; }
+            body.printing-selection #pdfPrintSheet .r,
+            body.printing-compare #pdfPrintSheet .r { text-align: right; }
+            body.printing-selection #pdfPrintSheet .c,
+            body.printing-compare #pdfPrintSheet .c { text-align: center; }
         }
     </style>
 </head>
@@ -111,7 +133,7 @@
                     <i data-lucide="package-search" class="w-8 h-8 text-brand-500"></i>
                     Dashboard Stock & Décotes
                 </h1>
-                <p class="text-sm text-gray-500 dark:text-slate-400 mt-1">Glissez votre fichier CSV pour analyser vos données de stock instantanément.</p>
+                <p id="headerSubtitle" class="text-sm text-gray-500 dark:text-slate-400 mt-1">Glissez votre fichier CSV pour analyser vos données de stock instantanément.</p>
             </div>
             
             <div class="flex items-center gap-3">
@@ -121,6 +143,22 @@
                 </button>
             </div>
         </header>
+
+        <!-- Navigation par onglets -->
+        <nav class="bg-white dark:bg-slate-800 p-1.5 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/60" aria-label="Rubriques stock">
+            <div class="grid grid-cols-2 gap-1.5" role="tablist">
+                <button type="button" id="tabStock" class="tab-btn inline-flex items-center justify-center gap-2 min-h-[44px] px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700/60 transition-colors" role="tab" aria-selected="true" aria-controls="viewStock">
+                    <i data-lucide="package" class="w-4 h-4"></i>
+                    Stock actuel
+                </button>
+                <button type="button" id="tabCompare" class="tab-btn inline-flex items-center justify-center gap-2 min-h-[44px] px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700/60 transition-colors" role="tab" aria-selected="false" aria-controls="viewCompare">
+                    <i data-lucide="git-compare" class="w-4 h-4"></i>
+                    Comparer deux fichiers
+                </button>
+            </div>
+        </nav>
+
+        <div id="viewStock" class="space-y-6" role="tabpanel" aria-labelledby="tabStock">
 
         <!-- Zone de Drop CSV -->
         <div id="dropZone" class="border-2 border-dashed border-gray-300 dark:border-slate-700 hover:border-brand-500 dark:hover:border-brand-500 bg-white dark:bg-slate-800/50 rounded-2xl p-8 text-center cursor-pointer transition-all duration-200 shadow-sm group">
@@ -286,6 +324,135 @@
             </div>
         </div>
 
+        </div>
+
+        <!-- Vue comparaison -->
+        <div id="viewCompare" class="space-y-6 hidden" role="tabpanel" aria-labelledby="tabCompare">
+            <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/60">
+                <h2 class="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                    <i data-lucide="git-compare" class="w-5 h-5 text-brand-500"></i>
+                    Comparer deux fichiers de stock
+                </h2>
+                <p class="text-sm text-gray-500 dark:text-slate-400 mt-1">Chargez le fichier de la semaine dernière et celui d’aujourd’hui pour voir les nouveaux produits, les décotes qui ont bougé, les articles disparus et les variations de stock.</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div id="dropZoneOld" class="border-2 border-dashed border-gray-300 dark:border-slate-700 hover:border-brand-500 dark:hover:border-brand-500 bg-white dark:bg-slate-800/50 rounded-2xl p-6 text-center cursor-pointer transition-all duration-200 shadow-sm group">
+                    <input type="file" id="fileInputOld" accept=".csv" class="hidden">
+                    <div class="flex flex-col items-center gap-3">
+                        <div class="p-3 rounded-full bg-slate-100 dark:bg-slate-700/50 text-slate-500 group-hover:scale-110 transition-transform duration-200">
+                            <i data-lucide="history" class="w-7 h-7"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm font-semibold text-gray-800 dark:text-slate-200">Fichier ancien</p>
+                            <p class="text-xs text-gray-500 dark:text-slate-400 mt-1">Semaine dernière · glissez le CSV ou cliquez</p>
+                        </div>
+                        <span id="fileNameOld" class="text-xs font-medium text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-slate-700 px-3 py-1.5 rounded-full hidden"></span>
+                    </div>
+                </div>
+
+                <div id="dropZoneNew" class="border-2 border-dashed border-gray-300 dark:border-slate-700 hover:border-brand-500 dark:hover:border-brand-500 bg-white dark:bg-slate-800/50 rounded-2xl p-6 text-center cursor-pointer transition-all duration-200 shadow-sm group">
+                    <input type="file" id="fileInputNew" accept=".csv" class="hidden">
+                    <div class="flex flex-col items-center gap-3">
+                        <div class="p-3 rounded-full bg-brand-50 dark:bg-slate-700/50 text-brand-500 group-hover:scale-110 transition-transform duration-200">
+                            <i data-lucide="calendar-check" class="w-7 h-7"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm font-semibold text-gray-800 dark:text-slate-200">Fichier nouveau</p>
+                            <p class="text-xs text-gray-500 dark:text-slate-400 mt-1">Aujourd’hui · glissez le CSV ou cliquez</p>
+                        </div>
+                        <span id="fileNameNew" class="text-xs font-medium text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-slate-700 px-3 py-1.5 rounded-full hidden"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button type="button" id="reuseCurrentFileBtn" class="inline-flex items-center justify-center gap-2 min-h-[44px] w-full sm:w-auto px-3.5 py-2 rounded-xl border border-gray-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm font-medium text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                    <i data-lucide="copy-plus" class="w-4 h-4"></i>
+                    Utiliser le fichier du stock actuel comme fichier nouveau
+                </button>
+                <button type="button" id="resetCompareBtn" class="inline-flex items-center justify-center gap-2 min-h-[44px] w-full sm:w-auto px-3.5 py-2 rounded-xl border border-gray-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm font-medium text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    Réinitialiser la comparaison
+                </button>
+            </div>
+
+            <p id="compareHint" class="text-sm text-gray-500 dark:text-slate-400">Importez les deux fichiers pour lancer la comparaison.</p>
+            <p id="compareWarning" class="hidden text-sm text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-800 rounded-xl px-4 py-3"></p>
+
+            <div id="compareResults" class="space-y-6 hidden">
+                <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                    <button type="button" class="compare-kpi bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/60 text-left" data-filter="all" aria-pressed="true">
+                        <p class="text-[11px] font-semibold text-gray-400 dark:text-slate-400 uppercase tracking-wider">Tout</p>
+                        <h3 id="kpiCompareAll" class="text-2xl font-bold text-gray-900 dark:text-white mt-1">0</h3>
+                        <p class="text-xs text-gray-400 dark:text-slate-500 mt-1">différences</p>
+                    </button>
+                    <button type="button" class="compare-kpi bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/60 text-left" data-filter="new" aria-pressed="false">
+                        <p class="text-[11px] font-semibold text-gray-400 dark:text-slate-400 uppercase tracking-wider">Nouveaux</p>
+                        <h3 id="kpiCompareNew" class="text-2xl font-bold text-emerald-500 mt-1">0</h3>
+                        <p class="text-xs text-gray-400 dark:text-slate-500 mt-1">produits apparus</p>
+                    </button>
+                    <button type="button" class="compare-kpi bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/60 text-left" data-filter="decote" aria-pressed="false">
+                        <p class="text-[11px] font-semibold text-gray-400 dark:text-slate-400 uppercase tracking-wider">Décotes</p>
+                        <h3 id="kpiCompareDecote" class="text-2xl font-bold text-orange-500 mt-1">0</h3>
+                        <p class="text-xs text-gray-400 dark:text-slate-500 mt-1">taux ou montant</p>
+                    </button>
+                    <button type="button" class="compare-kpi bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/60 text-left" data-filter="gone" aria-pressed="false">
+                        <p class="text-[11px] font-semibold text-gray-400 dark:text-slate-400 uppercase tracking-wider">Disparus</p>
+                        <h3 id="kpiCompareGone" class="text-2xl font-bold text-rose-500 mt-1">0</h3>
+                        <p class="text-xs text-gray-400 dark:text-slate-500 mt-1">sortis du fichier</p>
+                    </button>
+                    <button type="button" class="compare-kpi col-span-2 lg:col-span-1 bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/60 text-left" data-filter="stock" aria-pressed="false">
+                        <p class="text-[11px] font-semibold text-gray-400 dark:text-slate-400 uppercase tracking-wider">Stock</p>
+                        <h3 id="kpiCompareStock" class="text-2xl font-bold text-brand-500 mt-1">0</h3>
+                        <p class="text-xs text-gray-400 dark:text-slate-500 mt-1">qté, cycle, stocks</p>
+                    </button>
+                </div>
+
+                <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/60">
+                    <div class="flex flex-col md:flex-row gap-4 items-center justify-between">
+                        <div class="relative w-full md:w-80">
+                            <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                            <input type="text" id="compareSearchInput" placeholder="Rechercher produit, code, rayon..." class="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-slate-700/50 border border-gray-200 dark:border-slate-600 rounded-xl text-sm focus:outline-none focus:border-brand-500 dark:focus:border-brand-500 transition-colors">
+                        </div>
+                        <select id="compareFilterRayon" class="w-full md:w-auto px-3 py-2 bg-gray-50 dark:bg-slate-700/50 border border-gray-200 dark:border-slate-600 rounded-xl text-sm focus:outline-none focus:border-brand-500 transition-colors">
+                            <option value="">Tous les rayons</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/60 overflow-hidden">
+                    <div class="px-4 sm:px-6 py-3 border-b border-gray-100 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center gap-2">
+                        <button type="button" id="exportComparePdfBtn" class="inline-flex items-center justify-center gap-2 min-h-[44px] w-full sm:w-auto px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition-colors">
+                            <i data-lucide="file-down" class="w-4 h-4"></i>
+                            Sortir un PDF de la comparaison
+                        </button>
+                        <span id="compareRowCountLabel" class="text-xs font-semibold text-gray-500 dark:text-slate-400 sm:ml-auto text-center sm:text-left px-1">0 différence affichée</span>
+                    </div>
+
+                    <div id="compareCards" class="md:hidden divide-y divide-gray-100 dark:divide-slate-700/60"></div>
+
+                    <div class="hidden md:block overflow-x-auto custom-scrollbar">
+                        <table class="w-full text-left border-collapse min-w-[980px]">
+                            <thead>
+                                <tr class="bg-gray-50/80 dark:bg-slate-700/40 text-gray-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider border-b border-gray-100 dark:border-slate-700">
+                                    <th class="py-3.5 px-4">Type</th>
+                                    <th class="py-3.5 px-4">Rayon</th>
+                                    <th class="py-3.5 px-4">Produit</th>
+                                    <th class="py-3.5 px-4">Décote</th>
+                                    <th class="py-3.5 px-4">Stock / cycle</th>
+                                </tr>
+                            </thead>
+                            <tbody id="compareTableBody" class="divide-y divide-gray-100 dark:divide-slate-700/60 text-sm"></tbody>
+                        </table>
+                    </div>
+                    <div class="px-6 py-3 bg-gray-50/50 dark:bg-slate-700/20 text-xs text-gray-500 dark:text-slate-400 border-t border-gray-100 dark:border-slate-700">
+                        Affichage de <strong id="compareRowCount" class="text-gray-700 dark:text-slate-200">0</strong> différence<span id="compareRowCountPlural">s</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
     </div>
 
     <div id="pdfPrintSheet" aria-hidden="true"></div>
@@ -311,6 +478,15 @@
         let selectedCycles = new Set();
         const selectedProductIds = new Set();
         let pdfExportBusy = false;
+        let currentStockFileName = '';
+        let compareOldRows = [];
+        let compareNewRows = [];
+        let compareOldFileName = '';
+        let compareNewFileName = '';
+        let compareDiffs = [];
+        let compareFiltered = [];
+        let compareTypeFilter = 'all';
+        let comparePdfBusy = false;
 
         // Ordre strict du PIRE au MEILLEUR statut
         const cyclePriorityOrder = ['NZ', 'TM', 'TZ', 'NN', 'FF', 'FI', 'FR', 'AC'];
@@ -405,35 +581,40 @@
         function handleFile(file) {
             fileNameDisplay.textContent = file.name;
             fileNameDisplay.classList.remove('hidden');
+            currentStockFileName = file.name;
 
             const reader = new FileReader();
             reader.onload = function (e) {
                 parseCSV(e.target.result);
+                updateReuseCurrentFileBtn();
             };
             reader.readAsText(file, 'UTF-8');
         }
 
-        function parseCSV(text) {
-            const lines = text.split(/\r\n|\n/).filter(line => line.trim() !== '');
-            if (lines.length < 2) return;
+        function parseStockCsv(text) {
+            const raw = String(text || '').replace(/^\uFEFF/, '');
+            const lines = raw.split(/\r\n|\n/).filter(line => line.trim() !== '');
+            if (lines.length < 2) return [];
 
             const firstLine = lines[0];
             const sep = firstLine.includes(';') ? ';' : ',';
             const headers = firstLine.split(sep).map(h => cleanString(h).toLowerCase());
 
             const findCol = (keys) => headers.findIndex(h => keys.some(k => h.includes(k)));
+            const findColExcept = (keys, excluded) => headers.findIndex(h =>
+                keys.some(k => h.includes(k)) && !excluded.some(k => h.includes(k))
+            );
 
             const idxRayon = findCol(['rayon']);
             const idxProduit = findCol(['produit', 'libelle', 'article', 'code']);
-            const idxTxDecote = findCol(['tx décote', 'tx decote', 'taux décote', 'taux decote', 'décote %']);
-            const idxDecote = findCol(['décote', 'decote', 'montant décote']);
+            const idxTxDecote = findCol(['tx décote', 'tx decote', 'taux décote', 'taux decote', 'décote %', 'decote %']);
+            const idxDecote = findColExcept(['montant décote', 'montant decote', 'décote', 'decote'], ['tx ', 'taux', '%']);
             const idxStock360 = findCol(['stock 360', '360']);
             const idxStockFFNN = findCol(['stock ff/nn', 'ff/nn']);
-            const idxQte = findCol(['qte', 'quantite', 'quantité', 'stock physique']);
+            const idxQte = findCol(['qté', 'qte', 'quantite', 'quantité', 'stock physique']);
             const idxCycle = findCol(['cycle', 'cycle de vie', 'statut']);
 
-            stockData = [];
-            selectedProductIds.clear();
+            const rows = [];
 
             for (let i = 1; i < lines.length; i++) {
                 const row = lines[i].split(sep).map(cell => cleanString(cell.replace(/^"|"$/g, '')));
@@ -446,10 +627,10 @@
                 const stock360Val = idxStock360 !== -1 ? parseNumber(row[idxStock360]) : 0;
                 const stockFFNNVal = idxStockFFNN !== -1 ? parseNumber(row[idxStockFFNN]) : 0;
                 const qteVal = idxQte !== -1 ? parseNumber(row[idxQte]) : 0;
-                const cycle = idxCycle !== -1 ? row[idxCycle].toUpperCase() : '';
+                const cycle = idxCycle !== -1 ? (row[idxCycle] || '').toUpperCase() : '';
 
                 if (produit || rayon) {
-                    stockData.push({
+                    rows.push({
                         _selId: String(i),
                         rayon,
                         produit,
@@ -464,6 +645,12 @@
                 }
             }
 
+            return rows;
+        }
+
+        function parseCSV(text) {
+            stockData = parseStockCsv(text);
+            selectedProductIds.clear();
             populateRayonFilter();
             generateCycleCheckboxes();
             applyFilters();
@@ -920,6 +1107,628 @@
 
         document.getElementById('exportPdfBtn').addEventListener('click', exportSelectionPdf);
         updateSelectionControls();
+
+        const viewStock = document.getElementById('viewStock');
+        const viewCompare = document.getElementById('viewCompare');
+        const tabStock = document.getElementById('tabStock');
+        const tabCompare = document.getElementById('tabCompare');
+        const headerSubtitle = document.getElementById('headerSubtitle');
+        const reuseCurrentFileBtn = document.getElementById('reuseCurrentFileBtn');
+        const compareHint = document.getElementById('compareHint');
+        const compareWarning = document.getElementById('compareWarning');
+        const compareResults = document.getElementById('compareResults');
+        const compareSearchInput = document.getElementById('compareSearchInput');
+        const compareFilterRayon = document.getElementById('compareFilterRayon');
+        const compareTableBody = document.getElementById('compareTableBody');
+        const compareCards = document.getElementById('compareCards');
+
+        function switchTab(which) {
+            const showCompare = which === 'compare';
+            viewStock.classList.toggle('hidden', showCompare);
+            viewCompare.classList.toggle('hidden', !showCompare);
+            tabStock.setAttribute('aria-selected', showCompare ? 'false' : 'true');
+            tabCompare.setAttribute('aria-selected', showCompare ? 'true' : 'false');
+            headerSubtitle.textContent = showCompare
+                ? 'Comparez un fichier de la semaine dernière avec le fichier d’aujourd’hui.'
+                : 'Glissez votre fichier CSV pour analyser vos données de stock instantanément.';
+            if (showCompare) updateReuseCurrentFileBtn();
+            lucide.createIcons();
+        }
+
+        tabStock.addEventListener('click', () => switchTab('stock'));
+        tabCompare.addEventListener('click', () => switchTab('compare'));
+
+        function bindDropZone(zone, input, onFile) {
+            zone.addEventListener('click', () => input.click());
+            zone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                zone.classList.add('border-brand-500', 'bg-brand-50/50', 'dark:bg-slate-700/60');
+            });
+            zone.addEventListener('dragleave', () => {
+                zone.classList.remove('border-brand-500', 'bg-brand-50/50', 'dark:bg-slate-700/60');
+            });
+            zone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                zone.classList.remove('border-brand-500', 'bg-brand-50/50', 'dark:bg-slate-700/60');
+                if (e.dataTransfer.files.length) onFile(e.dataTransfer.files[0]);
+            });
+            input.addEventListener('change', (e) => {
+                if (e.target.files.length) onFile(e.target.files[0]);
+            });
+        }
+
+        function readCsvFile(file, onRows) {
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const rows = parseStockCsv(e.target.result);
+                if (!rows.length) {
+                    showToast('Fichier CSV vide ou illisible.');
+                    return;
+                }
+                onRows(rows, file.name);
+            };
+            reader.readAsText(file, 'UTF-8');
+        }
+
+        bindDropZone(document.getElementById('dropZoneOld'), document.getElementById('fileInputOld'), (file) => {
+            readCsvFile(file, (rows, name) => {
+                compareOldRows = rows;
+                compareOldFileName = name;
+                const label = document.getElementById('fileNameOld');
+                label.textContent = name + ' · ' + rows.length + ' ligne' + (rows.length > 1 ? 's' : '');
+                label.classList.remove('hidden');
+                runComparisonIfReady();
+            });
+        });
+
+        bindDropZone(document.getElementById('dropZoneNew'), document.getElementById('fileInputNew'), (file) => {
+            readCsvFile(file, (rows, name) => {
+                compareNewRows = rows;
+                compareNewFileName = name;
+                const label = document.getElementById('fileNameNew');
+                label.textContent = name + ' · ' + rows.length + ' ligne' + (rows.length > 1 ? 's' : '');
+                label.classList.remove('hidden');
+                runComparisonIfReady();
+            });
+        });
+
+        function updateReuseCurrentFileBtn() {
+            const ready = stockData.length > 0;
+            reuseCurrentFileBtn.disabled = !ready;
+            reuseCurrentFileBtn.title = ready
+                ? 'Réutiliser ' + (currentStockFileName || 'le fichier chargé') + ' comme fichier nouveau'
+                : 'Chargez d’abord un fichier dans l’onglet Stock actuel';
+        }
+
+        reuseCurrentFileBtn.addEventListener('click', () => {
+            if (!stockData.length) {
+                showToast('Chargez d’abord un fichier dans Stock actuel.');
+                return;
+            }
+            compareNewRows = stockData.map(row => Object.assign({}, row));
+            compareNewFileName = currentStockFileName || 'Fichier du stock actuel';
+            const label = document.getElementById('fileNameNew');
+            label.textContent = compareNewFileName + ' · ' + compareNewRows.length + ' ligne' + (compareNewRows.length > 1 ? 's' : '');
+            label.classList.remove('hidden');
+            showToast('Fichier actuel utilisé comme fichier nouveau.');
+            runComparisonIfReady();
+        });
+
+        document.getElementById('resetCompareBtn').addEventListener('click', () => {
+            compareOldRows = [];
+            compareNewRows = [];
+            compareOldFileName = '';
+            compareNewFileName = '';
+            compareDiffs = [];
+            compareFiltered = [];
+            compareTypeFilter = 'all';
+            compareSearchInput.value = '';
+            compareFilterRayon.innerHTML = '<option value="">Tous les rayons</option>';
+            document.getElementById('fileInputOld').value = '';
+            document.getElementById('fileInputNew').value = '';
+            document.getElementById('fileNameOld').classList.add('hidden');
+            document.getElementById('fileNameNew').classList.add('hidden');
+            compareResults.classList.add('hidden');
+            compareWarning.classList.add('hidden');
+            compareHint.textContent = 'Importez les deux fichiers pour lancer la comparaison.';
+            compareHint.classList.remove('hidden');
+            document.querySelectorAll('.compare-kpi').forEach(btn => {
+                btn.setAttribute('aria-pressed', btn.dataset.filter === 'all' ? 'true' : 'false');
+            });
+        });
+
+        function normalizeKeyPart(str) {
+            return cleanString(str).toLowerCase().replace(/\s+/g, ' ');
+        }
+
+        function extractProductRef(produit) {
+            const match = cleanString(produit).match(/\b\d{6,14}\b/);
+            return match ? match[0] : '';
+        }
+
+        function productKey(item) {
+            const ref = extractProductRef(item.produit);
+            if (ref) return 'ref:' + ref;
+            return 'name:' + normalizeKeyPart(item.rayon) + '|' + normalizeKeyPart(item.produit);
+        }
+
+        function nearlyEqual(a, b) {
+            return Math.abs((a || 0) - (b || 0)) < 0.001;
+        }
+
+        function indexByProduct(rows) {
+            const map = new Map();
+            let duplicates = 0;
+            rows.forEach(row => {
+                const key = productKey(row);
+                if (map.has(key)) duplicates += 1;
+                map.set(key, row);
+            });
+            return { map, duplicates };
+        }
+
+        function formatSignedNumber(delta, suffix) {
+            const abs = Math.abs(delta);
+            const formatted = abs.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+            const sign = delta > 0 ? '+' : '−';
+            return sign + formatted + (suffix || '');
+        }
+
+        function formatTx(item) {
+            if (!item) return '—';
+            if (item.txDecote) return item.txDecote;
+            return item.txDecoteNum ? item.txDecoteNum.toLocaleString('fr-FR') + ' %' : '—';
+        }
+
+        function snapshotLabel(item) {
+            if (!item) return '—';
+            return item.produit || item.rayon || 'Produit';
+        }
+
+        function buildDiff(oldItem, newItem) {
+            const current = newItem || oldItem;
+            const isNew = !oldItem && !!newItem;
+            const isGone = !!oldItem && !newItem;
+            const decoteChanged = !!(oldItem && newItem && (
+                !nearlyEqual(oldItem.txDecoteNum, newItem.txDecoteNum) ||
+                !nearlyEqual(oldItem.decote, newItem.decote) ||
+                cleanString(oldItem.txDecote) !== cleanString(newItem.txDecote)
+            ));
+            const stockChanged = !!(oldItem && newItem && (
+                !nearlyEqual(oldItem.qte, newItem.qte) ||
+                !nearlyEqual(oldItem.stock360, newItem.stock360) ||
+                !nearlyEqual(oldItem.stockFFNN, newItem.stockFFNN) ||
+                cleanString(oldItem.cycle) !== cleanString(newItem.cycle)
+            ));
+
+            if (!isNew && !isGone && !decoteChanged && !stockChanged) return null;
+
+            const types = [];
+            if (isNew) types.push('new');
+            if (isGone) types.push('gone');
+            if (decoteChanged) types.push('decote');
+            if (stockChanged) types.push('stock');
+
+            return {
+                key: productKey(current),
+                types,
+                isNew,
+                isGone,
+                decoteChanged,
+                stockChanged,
+                rayon: (newItem && newItem.rayon) || (oldItem && oldItem.rayon) || '',
+                produit: snapshotLabel(current),
+                oldItem,
+                newItem
+            };
+        }
+
+        function runComparisonIfReady() {
+            if (!compareOldRows.length || !compareNewRows.length) {
+                compareResults.classList.add('hidden');
+                compareHint.classList.remove('hidden');
+                if (compareOldRows.length && !compareNewRows.length) {
+                    compareHint.textContent = 'Fichier ancien chargé. Importez maintenant le fichier nouveau, ou réutilisez le fichier du stock actuel.';
+                } else if (!compareOldRows.length && compareNewRows.length) {
+                    compareHint.textContent = 'Fichier nouveau chargé. Importez maintenant le fichier ancien.';
+                } else {
+                    compareHint.textContent = 'Importez les deux fichiers pour lancer la comparaison.';
+                }
+                return;
+            }
+
+            const oldIndex = indexByProduct(compareOldRows);
+            const newIndex = indexByProduct(compareNewRows);
+            const keys = new Set([...oldIndex.map.keys(), ...newIndex.map.keys()]);
+            const diffs = [];
+
+            keys.forEach(key => {
+                const diff = buildDiff(oldIndex.map.get(key) || null, newIndex.map.get(key) || null);
+                if (diff) diffs.push(diff);
+            });
+
+            diffs.sort((a, b) => {
+                const order = { new: 0, decote: 1, gone: 2, stock: 3 };
+                const rank = (d) => Math.min.apply(null, d.types.map(t => order[t]));
+                const rankDiff = rank(a) - rank(b);
+                if (rankDiff !== 0) return rankDiff;
+                return a.produit.localeCompare(b.produit, 'fr');
+            });
+
+            compareDiffs = diffs;
+            compareHint.classList.add('hidden');
+            compareResults.classList.remove('hidden');
+
+            const warnings = [];
+            if (oldIndex.duplicates) warnings.push(oldIndex.duplicates + ' doublon' + (oldIndex.duplicates > 1 ? 's' : '') + ' dans le fichier ancien (la dernière ligne est conservée)');
+            if (newIndex.duplicates) warnings.push(newIndex.duplicates + ' doublon' + (newIndex.duplicates > 1 ? 's' : '') + ' dans le fichier nouveau (la dernière ligne est conservée)');
+            if (warnings.length) {
+                compareWarning.textContent = warnings.join(' · ') + '.';
+                compareWarning.classList.remove('hidden');
+            } else {
+                compareWarning.classList.add('hidden');
+            }
+
+            populateCompareRayonFilter();
+            applyCompareFilters();
+            lucide.createIcons();
+        }
+
+        function populateCompareRayonFilter() {
+            const rayons = [...new Set(compareDiffs.map(d => d.rayon).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+            const previous = compareFilterRayon.value;
+            compareFilterRayon.innerHTML = '<option value="">Tous les rayons</option>';
+            rayons.forEach(r => {
+                const opt = document.createElement('option');
+                opt.value = r;
+                opt.textContent = r;
+                compareFilterRayon.appendChild(opt);
+            });
+            if (rayons.includes(previous)) compareFilterRayon.value = previous;
+        }
+
+        function matchesCompareType(diff, filter) {
+            if (filter === 'all') return true;
+            return diff.types.includes(filter);
+        }
+
+        function applyCompareFilters() {
+            const query = compareSearchInput.value.toLowerCase().trim();
+            const selectedRayon = compareFilterRayon.value;
+
+            compareFiltered = compareDiffs.filter(d => {
+                const haystack = (d.produit + ' ' + d.rayon + ' ' + extractProductRef(d.produit)).toLowerCase();
+                const matchQuery = !query || haystack.includes(query);
+                const matchRayon = !selectedRayon || d.rayon === selectedRayon;
+                const matchType = matchesCompareType(d, compareTypeFilter);
+                return matchQuery && matchRayon && matchType;
+            });
+
+            updateCompareKpis();
+            renderCompareResults();
+        }
+
+        function updateCompareKpis() {
+            const scoped = compareDiffs.filter(d => {
+                const query = compareSearchInput.value.toLowerCase().trim();
+                const selectedRayon = compareFilterRayon.value;
+                const haystack = (d.produit + ' ' + d.rayon + ' ' + extractProductRef(d.produit)).toLowerCase();
+                const matchQuery = !query || haystack.includes(query);
+                const matchRayon = !selectedRayon || d.rayon === selectedRayon;
+                return matchQuery && matchRayon;
+            });
+            document.getElementById('kpiCompareAll').textContent = scoped.length.toLocaleString('fr-FR');
+            document.getElementById('kpiCompareNew').textContent = scoped.filter(d => d.isNew).length.toLocaleString('fr-FR');
+            document.getElementById('kpiCompareDecote').textContent = scoped.filter(d => d.decoteChanged).length.toLocaleString('fr-FR');
+            document.getElementById('kpiCompareGone').textContent = scoped.filter(d => d.isGone).length.toLocaleString('fr-FR');
+            document.getElementById('kpiCompareStock').textContent = scoped.filter(d => d.stockChanged).length.toLocaleString('fr-FR');
+            const count = compareFiltered.length;
+            document.getElementById('compareRowCount').textContent = count.toLocaleString('fr-FR');
+            document.getElementById('compareRowCountPlural').textContent = count > 1 ? 's' : '';
+            document.getElementById('compareRowCountLabel').textContent = count.toLocaleString('fr-FR') + ' différence' + (count > 1 ? 's' : '') + ' affichée' + (count > 1 ? 's' : '');
+        }
+
+        function typeBadges(diff) {
+            const badges = [];
+            if (diff.isNew) badges.push('<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">Nouveau</span>');
+            if (diff.isGone) badges.push('<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">Disparu</span>');
+            if (diff.decoteChanged) badges.push('<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-orange-50 text-orange-600 dark:bg-orange-500/10 dark:text-orange-400">Décote</span>');
+            if (diff.stockChanged) badges.push('<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">Stock</span>');
+            return badges.join(' ');
+        }
+
+        function deltaClass(delta, invert) {
+            if (!delta) return 'text-gray-500 dark:text-slate-400';
+            const up = invert ? delta < 0 : delta > 0;
+            return up ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
+        }
+
+        function decoteSummary(diff) {
+            const oldItem = diff.oldItem;
+            const newItem = diff.newItem;
+            if (diff.isNew) {
+                return `<div class="space-y-0.5">
+                    <div>Tx ${escapeHtml(formatTx(newItem))}</div>
+                    <div class="text-orange-600 dark:text-orange-400">${escapeHtml(formatMoney(newItem.decote) || '0 €')}</div>
+                </div>`;
+            }
+            if (diff.isGone) {
+                return `<div class="space-y-0.5 text-gray-500 dark:text-slate-400">
+                    <div>Tx ${escapeHtml(formatTx(oldItem))}</div>
+                    <div>${escapeHtml(formatMoney(oldItem.decote) || '0 €')}</div>
+                </div>`;
+            }
+            const txDelta = (newItem.txDecoteNum || 0) - (oldItem.txDecoteNum || 0);
+            const decoteDelta = (newItem.decote || 0) - (oldItem.decote || 0);
+            const txLine = nearlyEqual(oldItem.txDecoteNum, newItem.txDecoteNum) && cleanString(oldItem.txDecote) === cleanString(newItem.txDecote)
+                ? `Tx ${escapeHtml(formatTx(newItem))}`
+                : `Tx ${escapeHtml(formatTx(oldItem))} → ${escapeHtml(formatTx(newItem))} <span class="${deltaClass(txDelta)}">(${formatSignedNumber(txDelta, ' pts')})</span>`;
+            const moneyLine = nearlyEqual(oldItem.decote, newItem.decote)
+                ? escapeHtml(formatMoney(newItem.decote) || '0 €')
+                : `${escapeHtml(formatMoney(oldItem.decote) || '0 €')} → ${escapeHtml(formatMoney(newItem.decote) || '0 €')} <span class="${deltaClass(decoteDelta)}">(${formatSignedNumber(decoteDelta, ' €')})</span>`;
+            return `<div class="space-y-0.5"><div>${txLine}</div><div class="text-orange-600 dark:text-orange-400">${moneyLine}</div></div>`;
+        }
+
+        function stockSummary(diff) {
+            const oldItem = diff.oldItem;
+            const newItem = diff.newItem;
+            if (diff.isNew) {
+                return `<div class="space-y-0.5">
+                    <div>Qté ${escapeHtml(newItem.qte)}</div>
+                    <div>Cycle ${escapeHtml(newItem.cycle || '—')}</div>
+                    <div class="text-xs text-gray-500 dark:text-slate-400">360 ${escapeHtml(formatMoney(newItem.stock360) || '0 €')} · FF/NN ${escapeHtml(formatMoney(newItem.stockFFNN) || '0 €')}</div>
+                </div>`;
+            }
+            if (diff.isGone) {
+                return `<div class="space-y-0.5 text-gray-500 dark:text-slate-400">
+                    <div>Qté ${escapeHtml(oldItem.qte)}</div>
+                    <div>Cycle ${escapeHtml(oldItem.cycle || '—')}</div>
+                    <div class="text-xs">360 ${escapeHtml(formatMoney(oldItem.stock360) || '0 €')} · FF/NN ${escapeHtml(formatMoney(oldItem.stockFFNN) || '0 €')}</div>
+                </div>`;
+            }
+            const lines = [];
+            if (!nearlyEqual(oldItem.qte, newItem.qte)) {
+                const delta = newItem.qte - oldItem.qte;
+                lines.push(`Qté ${escapeHtml(oldItem.qte)} → ${escapeHtml(newItem.qte)} <span class="${deltaClass(delta)}">(${formatSignedNumber(delta)})</span>`);
+            } else {
+                lines.push(`Qté ${escapeHtml(newItem.qte)}`);
+            }
+            if (cleanString(oldItem.cycle) !== cleanString(newItem.cycle)) {
+                lines.push(`Cycle ${escapeHtml(oldItem.cycle || '—')} → ${escapeHtml(newItem.cycle || '—')}`);
+            } else {
+                lines.push(`Cycle ${escapeHtml(newItem.cycle || '—')}`);
+            }
+            if (!nearlyEqual(oldItem.stock360, newItem.stock360) || !nearlyEqual(oldItem.stockFFNN, newItem.stockFFNN)) {
+                lines.push(`<span class="text-xs text-gray-500 dark:text-slate-400">360 ${escapeHtml(formatMoney(oldItem.stock360) || '0 €')} → ${escapeHtml(formatMoney(newItem.stock360) || '0 €')} · FF/NN ${escapeHtml(formatMoney(oldItem.stockFFNN) || '0 €')} → ${escapeHtml(formatMoney(newItem.stockFFNN) || '0 €')}</span>`);
+            }
+            return `<div class="space-y-0.5">${lines.map(l => `<div>${l}</div>`).join('')}</div>`;
+        }
+
+        function renderCompareResults() {
+            if (!compareFiltered.length) {
+                const empty = `<div class="py-12 text-center text-gray-400 dark:text-slate-500">Aucune différence ne correspond à ces filtres.</div>`;
+                compareCards.innerHTML = empty;
+                compareTableBody.innerHTML = `<tr><td colspan="5" class="py-12 text-center text-gray-400 dark:text-slate-500">Aucune différence ne correspond à ces filtres.</td></tr>`;
+                return;
+            }
+
+            compareTableBody.innerHTML = compareFiltered.map(diff => `
+                <tr class="hover:bg-gray-50/80 dark:hover:bg-slate-700/30 transition-colors align-top">
+                    <td class="py-3 px-4"><div class="flex flex-wrap gap-1">${typeBadges(diff)}</div></td>
+                    <td class="py-3 px-4 text-xs font-medium text-gray-500 dark:text-slate-400">${escapeHtml(diff.rayon)}</td>
+                    <td class="py-3 px-4 font-medium text-gray-900 dark:text-slate-100">
+                        <button type="button" class="compare-copy text-left hover:text-brand-500 dark:hover:text-brand-400 transition-colors" data-produit="${escapeHtml(diff.produit)}" title="Cliquer pour copier le code de référence">${escapeHtml(diff.produit)}</button>
+                    </td>
+                    <td class="py-3 px-4">${decoteSummary(diff)}</td>
+                    <td class="py-3 px-4">${stockSummary(diff)}</td>
+                </tr>
+            `).join('');
+
+            compareCards.innerHTML = compareFiltered.map(diff => `
+                <article class="p-4 space-y-3">
+                    <div class="flex flex-wrap gap-1">${typeBadges(diff)}</div>
+                    <div>
+                        <p class="text-xs font-medium text-gray-500 dark:text-slate-400">${escapeHtml(diff.rayon)}</p>
+                        <button type="button" class="compare-copy text-left font-medium text-gray-900 dark:text-slate-100" data-produit="${escapeHtml(diff.produit)}">${escapeHtml(diff.produit)}</button>
+                    </div>
+                    <div class="grid grid-cols-1 gap-2 text-sm">
+                        <div><p class="text-[11px] uppercase tracking-wider text-gray-400 mb-1">Décote</p>${decoteSummary(diff)}</div>
+                        <div><p class="text-[11px] uppercase tracking-wider text-gray-400 mb-1">Stock / cycle</p>${stockSummary(diff)}</div>
+                    </div>
+                </article>
+            `).join('');
+        }
+
+        document.getElementById('compareResults').addEventListener('click', (e) => {
+            const btn = e.target.closest('.compare-copy');
+            if (!btn) return;
+            copyRef(btn.getAttribute('data-produit') || '');
+        });
+
+        document.querySelectorAll('.compare-kpi').forEach(btn => {
+            btn.addEventListener('click', () => {
+                compareTypeFilter = btn.dataset.filter;
+                document.querySelectorAll('.compare-kpi').forEach(other => {
+                    other.setAttribute('aria-pressed', other === btn ? 'true' : 'false');
+                });
+                applyCompareFilters();
+            });
+        });
+
+        compareSearchInput.addEventListener('input', applyCompareFilters);
+        compareFilterRayon.addEventListener('change', applyCompareFilters);
+
+        function compareTypeLabel(diff) {
+            const labels = [];
+            if (diff.isNew) labels.push('Nouveau');
+            if (diff.isGone) labels.push('Disparu');
+            if (diff.decoteChanged) labels.push('Décote');
+            if (diff.stockChanged) labels.push('Stock');
+            return labels.join(', ');
+        }
+
+        function compareDecoteText(diff) {
+            if (diff.isNew) return formatTx(diff.newItem) + ' · ' + (formatMoney(diff.newItem.decote) || '0 €');
+            if (diff.isGone) return formatTx(diff.oldItem) + ' · ' + (formatMoney(diff.oldItem.decote) || '0 €');
+            return formatTx(diff.oldItem) + ' → ' + formatTx(diff.newItem) + ' · ' + (formatMoney(diff.oldItem.decote) || '0 €') + ' → ' + (formatMoney(diff.newItem.decote) || '0 €');
+        }
+
+        function compareStockText(diff) {
+            if (diff.isNew) return 'Qté ' + diff.newItem.qte + ' · ' + (diff.newItem.cycle || '—');
+            if (diff.isGone) return 'Qté ' + diff.oldItem.qte + ' · ' + (diff.oldItem.cycle || '—');
+            return 'Qté ' + diff.oldItem.qte + ' → ' + diff.newItem.qte + ' · ' + (diff.oldItem.cycle || '—') + ' → ' + (diff.newItem.cycle || '—');
+        }
+
+        function comparePdfFileName(date) {
+            const pad = (n) => String(n).padStart(2, '0');
+            return 'comparaison-stock-' + date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + '.pdf';
+        }
+
+        function printCompare(rows) {
+            const sheet = document.getElementById('pdfPrintSheet');
+            const now = new Date();
+            const body = rows.map(d => `
+                <tr>
+                    <td>${escapeHtml(compareTypeLabel(d))}</td>
+                    <td>${escapeHtml(d.rayon)}</td>
+                    <td>${escapeHtml(d.produit)}</td>
+                    <td>${escapeHtml(compareDecoteText(d))}</td>
+                    <td>${escapeHtml(compareStockText(d))}</td>
+                </tr>`).join('');
+            sheet.innerHTML = `
+                <h1>Comparaison stock &amp; décotes</h1>
+                <p class="meta">${escapeHtml(frenchDate(now))} · ${escapeHtml(compareOldFileName)} → ${escapeHtml(compareNewFileName)} · ${rows.length} différence${rows.length > 1 ? 's' : ''}</p>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Type</th>
+                            <th>Rayon</th>
+                            <th>Produit</th>
+                            <th>Décote</th>
+                            <th>Stock / cycle</th>
+                        </tr>
+                    </thead>
+                    <tbody>${body}</tbody>
+                </table>`;
+            document.body.classList.add('printing-compare');
+            const cleanup = () => {
+                document.body.classList.remove('printing-compare');
+                sheet.innerHTML = '';
+                window.removeEventListener('afterprint', cleanup);
+            };
+            window.addEventListener('afterprint', cleanup);
+            window.print();
+        }
+
+        function deliverComparePdf(blob, filename) {
+            const file = new File([blob], filename, { type: 'application/pdf' });
+            if (isIos() && navigator.canShare && navigator.canShare({ files: [file] })) {
+                navigator.share({ files: [file], title: 'Comparaison stock & décotes' }).catch((err) => {
+                    if (err && err.name === 'AbortError') return;
+                    printCompare(compareFiltered);
+                });
+                return;
+            }
+            if (isIos()) {
+                printCompare(compareFiltered);
+                return;
+            }
+            downloadPdf(blob, filename);
+        }
+
+        function exportComparePdf() {
+            if (comparePdfBusy) return;
+            if (!compareFiltered.length) {
+                showToast('Aucune différence à exporter.');
+                return;
+            }
+            comparePdfBusy = true;
+            try {
+                if (!canBuildPdf()) {
+                    printCompare(compareFiltered);
+                    return;
+                }
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+                if (typeof doc.autoTable !== 'function') {
+                    printCompare(compareFiltered);
+                    return;
+                }
+                const now = new Date();
+                const rows = compareFiltered;
+                doc.setProperties({
+                    title: 'Comparaison stock & décotes',
+                    creator: 'Dashboard Stock & Décotes'
+                });
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(16);
+                doc.setTextColor(15, 23, 42);
+                doc.text('Comparaison stock & décotes', 10, 14);
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(10);
+                doc.setTextColor(100, 116, 139);
+                doc.text(frenchDate(now), 10, 20);
+                doc.text((compareOldFileName || 'Ancien') + '  →  ' + (compareNewFileName || 'Nouveau'), 10, 26);
+                doc.text(rows.length + (rows.length > 1 ? ' différences' : ' différence'), doc.internal.pageSize.getWidth() - 10, 20, { align: 'right' });
+
+                doc.autoTable({
+                    startY: 32,
+                    head: [['Type', 'Rayon', 'Produit', 'Décote', 'Stock / cycle']],
+                    body: rows.map(d => [
+                        compareTypeLabel(d),
+                        d.rayon || '',
+                        d.produit || '',
+                        compareDecoteText(d),
+                        compareStockText(d)
+                    ]),
+                    styles: {
+                        font: 'helvetica',
+                        fontSize: 8,
+                        cellPadding: 1.8,
+                        overflow: 'linebreak',
+                        textColor: [30, 41, 59],
+                        lineColor: [226, 232, 240],
+                        lineWidth: 0.1
+                    },
+                    headStyles: {
+                        fillColor: [37, 99, 235],
+                        textColor: 255,
+                        fontStyle: 'bold',
+                        fontSize: 8
+                    },
+                    columnStyles: {
+                        0: { cellWidth: 32 },
+                        1: { cellWidth: 38 },
+                        2: { cellWidth: 90 },
+                        3: { cellWidth: 62 },
+                        4: { cellWidth: 55 }
+                    },
+                    alternateRowStyles: { fillColor: [248, 250, 252] },
+                    margin: { top: 16, left: 10, right: 10, bottom: 14 },
+                    showHead: 'everyPage'
+                });
+
+                const pages = doc.internal.getNumberOfPages();
+                const pageWidth = doc.internal.pageSize.getWidth();
+                const pageHeight = doc.internal.pageSize.getHeight();
+                for (let p = 1; p <= pages; p++) {
+                    doc.setPage(p);
+                    doc.setFont('helvetica', 'normal');
+                    doc.setFontSize(8);
+                    doc.setTextColor(148, 163, 184);
+                    doc.text('Page ' + p + ' / ' + pages, pageWidth - 10, pageHeight - 8, { align: 'right' });
+                }
+
+                deliverComparePdf(doc.output('blob'), comparePdfFileName(now));
+            } catch (err) {
+                printCompare(compareFiltered);
+            } finally {
+                setTimeout(() => { comparePdfBusy = false; }, 800);
+            }
+        }
+
+        document.getElementById('exportComparePdfBtn').addEventListener('click', exportComparePdf);
+        updateReuseCurrentFileBtn();
     </script>
 </body>
 </html>
