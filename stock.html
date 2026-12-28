@@ -273,6 +273,10 @@
                     <i data-lucide="file-down" class="w-4 h-4"></i>
                     Sortir un PDF de la sélection
                 </button>
+                <button type="button" id="exportExcelBtn" class="inline-flex items-center justify-center gap-2 min-h-[44px] w-full sm:w-auto px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                    Sortir un Excel de la sélection
+                </button>
                 <span id="selectionCount" aria-live="polite" class="text-xs font-semibold text-gray-500 dark:text-slate-400 sm:ml-auto text-center sm:text-left px-1">Aucun produit sélectionné</span>
             </div>
             <div class="overflow-x-auto custom-scrollbar">
@@ -422,10 +426,14 @@
                 </div>
 
                 <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700/60 overflow-hidden">
-                    <div class="px-4 sm:px-6 py-3 border-b border-gray-100 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center gap-2">
+                    <div class="px-4 sm:px-6 py-3 border-b border-gray-100 dark:border-slate-700 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
                         <button type="button" id="exportComparePdfBtn" class="inline-flex items-center justify-center gap-2 min-h-[44px] w-full sm:w-auto px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition-colors">
                             <i data-lucide="file-down" class="w-4 h-4"></i>
                             Sortir un PDF de la comparaison
+                        </button>
+                        <button type="button" id="exportCompareExcelBtn" class="inline-flex items-center justify-center gap-2 min-h-[44px] w-full sm:w-auto px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                            Sortir un Excel de la comparaison
                         </button>
                         <span id="compareRowCountLabel" class="text-xs font-semibold text-gray-500 dark:text-slate-400 sm:ml-auto text-center sm:text-left px-1">0 différence affichée</span>
                     </div>
@@ -459,6 +467,7 @@
 
     <script src="https://unpkg.com/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
     <script src="https://unpkg.com/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
     <!-- Script Application -->
     <script>
@@ -478,6 +487,7 @@
         let selectedCycles = new Set();
         const selectedProductIds = new Set();
         let pdfExportBusy = false;
+        let excelExportBusy = false;
         let currentStockFileName = '';
         let compareOldRows = [];
         let compareNewRows = [];
@@ -487,6 +497,7 @@
         let compareFiltered = [];
         let compareTypeFilter = 'all';
         let comparePdfBusy = false;
+        let compareExcelBusy = false;
 
         // Ordre strict du PIRE au MEILLEUR statut
         const cyclePriorityOrder = ['NZ', 'TM', 'TZ', 'NN', 'FF', 'FI', 'FR', 'AC'];
@@ -1106,6 +1117,168 @@
         }
 
         document.getElementById('exportPdfBtn').addEventListener('click', exportSelectionPdf);
+
+        function datedFileName(prefix, date, ext) {
+            const pad = (n) => String(n).padStart(2, '0');
+            return prefix + '-' + date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + '.' + ext;
+        }
+
+        function canBuildXlsx() {
+            return !!(window.XLSX && window.XLSX.utils && typeof window.XLSX.write === 'function');
+        }
+
+        function excelNumberOrEmpty(value) {
+            if (value === null || value === undefined || value === '') return '';
+            const num = typeof value === 'number' ? value : parseNumber(value);
+            return Number.isFinite(num) ? num : '';
+        }
+
+        function excelTxOrEmpty(item) {
+            if (!item) return '';
+            if (item.txDecote === '' || item.txDecote == null) {
+                return item.txDecoteNum ? item.txDecoteNum : '';
+            }
+            return excelNumberOrEmpty(item.txDecoteNum);
+        }
+
+        function excelDeltaOrEmpty(oldValue, newValue, hasOld, hasNew) {
+            if (!hasOld || !hasNew) return '';
+            return (newValue || 0) - (oldValue || 0);
+        }
+
+        function csvEscape(value) {
+            const text = value == null ? '' : String(value);
+            if (/[;"\n\r]/.test(text)) return '"' + text.replace(/"/g, '""') + '"';
+            return text;
+        }
+
+        function rowsToCsv(rows) {
+            return '\uFEFF' + rows.map(row => row.map(csvEscape).join(';')).join('\r\n');
+        }
+
+        function downloadBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.rel = 'noopener';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+        }
+
+        function deliverSpreadsheet(blob, filename, shareTitle, toastMessage) {
+            const file = new File([blob], filename, { type: blob.type || 'application/octet-stream' });
+            if (isIos() && navigator.canShare && navigator.canShare({ files: [file] })) {
+                navigator.share({ files: [file], title: shareTitle }).catch((err) => {
+                    if (err && err.name === 'AbortError') return;
+                    downloadBlob(blob, filename);
+                    showToast(toastMessage);
+                });
+                return;
+            }
+            downloadBlob(blob, filename);
+            showToast(toastMessage);
+        }
+
+        function applySheetLayout(ws, colCount, rowCount, colWidths, enableFilter) {
+            if (colWidths && colWidths.length) {
+                ws['!cols'] = colWidths.map(wch => ({ wch: wch }));
+            }
+            if (enableFilter && colCount > 0 && rowCount > 0) {
+                const lastCol = XLSX.utils.encode_col(colCount - 1);
+                ws['!autofilter'] = { ref: 'A1:' + lastCol + rowCount };
+                ws['!views'] = [{ state: 'frozen', ySplit: 1, topLeftCell: 'A2', activeCell: 'A2' }];
+            }
+        }
+
+        function buildXlsxBlob(sheets) {
+            const wb = XLSX.utils.book_new();
+            sheets.forEach(sheet => {
+                const ws = XLSX.utils.aoa_to_sheet(sheet.rows);
+                applySheetLayout(
+                    ws,
+                    sheet.rows[0] ? sheet.rows[0].length : 0,
+                    sheet.rows.length,
+                    sheet.colWidths,
+                    sheet.filter !== false
+                );
+                XLSX.utils.book_append_sheet(wb, ws, sheet.name);
+            });
+            const output = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+            return new Blob([output], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        }
+
+        function exportRowsAsSpreadsheet(options) {
+            const now = new Date();
+            const xlsxName = datedFileName(options.filePrefix, now, 'xlsx');
+            const csvName = datedFileName(options.filePrefix, now, 'csv');
+
+            if (canBuildXlsx()) {
+                try {
+                    const blob = buildXlsxBlob(options.sheets);
+                    deliverSpreadsheet(blob, xlsxName, options.shareTitle, 'Excel téléchargé.');
+                    return;
+                } catch (err) {
+                    // La bibliothèque est présente mais l'écriture a échoué : on bascule sur le CSV.
+                }
+            }
+
+            const csvBlob = new Blob([rowsToCsv(options.csvRows)], { type: 'text/csv;charset=utf-8' });
+            deliverSpreadsheet(
+                csvBlob,
+                csvName,
+                options.shareTitle,
+                canBuildXlsx()
+                    ? 'Export Excel impossible, fichier CSV téléchargé.'
+                    : 'Bibliothèque Excel indisponible, fichier CSV téléchargé.'
+            );
+        }
+
+        function selectionExcelRows(products) {
+            const header = ['Rayon', 'Produit', 'Taux de décote', 'Décote', 'Stock 360', 'Stock FF/NN', 'Quantité', 'Cycle'];
+            const body = products.map(d => [
+                d.rayon || '',
+                d.produit || '',
+                excelTxOrEmpty(d),
+                excelNumberOrEmpty(d.decote),
+                excelNumberOrEmpty(d.stock360),
+                excelNumberOrEmpty(d.stockFFNN),
+                excelNumberOrEmpty(d.qte),
+                d.cycle || ''
+            ]);
+            return [header].concat(body);
+        }
+
+        function exportSelectionExcel() {
+            if (excelExportBusy) return;
+            const selection = getSelectedProducts();
+            if (selection.all.length === 0) {
+                showToast('Sélectionnez au moins un produit.');
+                return;
+            }
+            excelExportBusy = true;
+            try {
+                const rows = selectionExcelRows(selection.all);
+                exportRowsAsSpreadsheet({
+                    filePrefix: 'selection-stock',
+                    shareTitle: 'Sélection stock & décotes',
+                    csvRows: rows,
+                    sheets: [{
+                        name: 'Sélection',
+                        rows: rows,
+                        colWidths: [28, 55, 16, 12, 14, 14, 12, 12]
+                    }]
+                });
+            } catch (err) {
+                showToast('Impossible de générer le fichier Excel.');
+            } finally {
+                setTimeout(() => { excelExportBusy = false; }, 800);
+            }
+        }
+
+        document.getElementById('exportExcelBtn').addEventListener('click', exportSelectionExcel);
         updateSelectionControls();
 
         const viewStock = document.getElementById('viewStock');
@@ -1728,6 +1901,114 @@
         }
 
         document.getElementById('exportComparePdfBtn').addEventListener('click', exportComparePdf);
+
+        function compareExcelRows(diffs) {
+            const header = [
+                'Type de changement',
+                'Rayon',
+                'Produit',
+                'Taux décote avant',
+                'Taux décote après',
+                'Écart taux',
+                'Décote avant',
+                'Décote après',
+                'Écart décote',
+                'Stock 360 avant',
+                'Stock 360 après',
+                'Stock FF/NN avant',
+                'Stock FF/NN après',
+                'Quantité avant',
+                'Quantité après',
+                'Cycle avant',
+                'Cycle après'
+            ];
+            const body = diffs.map(diff => {
+                const oldItem = diff.oldItem;
+                const newItem = diff.newItem;
+                const hasOld = !!oldItem;
+                const hasNew = !!newItem;
+                return [
+                    compareTypeLabel(diff),
+                    diff.rayon || '',
+                    diff.produit || '',
+                    excelTxOrEmpty(oldItem),
+                    excelTxOrEmpty(newItem),
+                    excelDeltaOrEmpty(oldItem && oldItem.txDecoteNum, newItem && newItem.txDecoteNum, hasOld, hasNew),
+                    hasOld ? excelNumberOrEmpty(oldItem.decote) : '',
+                    hasNew ? excelNumberOrEmpty(newItem.decote) : '',
+                    excelDeltaOrEmpty(oldItem && oldItem.decote, newItem && newItem.decote, hasOld, hasNew),
+                    hasOld ? excelNumberOrEmpty(oldItem.stock360) : '',
+                    hasNew ? excelNumberOrEmpty(newItem.stock360) : '',
+                    hasOld ? excelNumberOrEmpty(oldItem.stockFFNN) : '',
+                    hasNew ? excelNumberOrEmpty(newItem.stockFFNN) : '',
+                    hasOld ? excelNumberOrEmpty(oldItem.qte) : '',
+                    hasNew ? excelNumberOrEmpty(newItem.qte) : '',
+                    hasOld ? (oldItem.cycle || '') : '',
+                    hasNew ? (newItem.cycle || '') : ''
+                ];
+            });
+            return [header].concat(body);
+        }
+
+        function compareSummaryRows(diffs) {
+            const typeFilterLabels = {
+                all: 'Tout',
+                new: 'Nouveaux',
+                decote: 'Décotes',
+                gone: 'Disparus',
+                stock: 'Stock'
+            };
+            return [
+                ['Comparaison stock & décotes'],
+                ['Date', frenchDate(new Date())],
+                ['Fichier ancien', compareOldFileName || ''],
+                ['Fichier nouveau', compareNewFileName || ''],
+                ['Filtre type', typeFilterLabels[compareTypeFilter] || 'Tout'],
+                ['Recherche', compareSearchInput.value.trim() || ''],
+                ['Rayon', compareFilterRayon.value || 'Tous les rayons'],
+                ['Différences exportées', diffs.length],
+                ['Nouveaux', diffs.filter(d => d.isNew).length],
+                ['Décotes', diffs.filter(d => d.decoteChanged).length],
+                ['Disparus', diffs.filter(d => d.isGone).length],
+                ['Stock', diffs.filter(d => d.stockChanged).length]
+            ];
+        }
+
+        function exportCompareExcel() {
+            if (compareExcelBusy) return;
+            if (!compareFiltered.length) {
+                showToast('Aucune différence à exporter.');
+                return;
+            }
+            compareExcelBusy = true;
+            try {
+                const rows = compareExcelRows(compareFiltered);
+                exportRowsAsSpreadsheet({
+                    filePrefix: 'comparaison-stock',
+                    shareTitle: 'Comparaison stock & décotes',
+                    csvRows: rows,
+                    sheets: [
+                        {
+                            name: 'Comparaison',
+                            rows: rows,
+                            colWidths: [22, 24, 50, 16, 16, 12, 14, 14, 14, 16, 16, 16, 16, 14, 14, 12, 12]
+                        },
+                        {
+                            name: 'Résumé',
+                            rows: compareSummaryRows(compareFiltered),
+                            colWidths: [24, 42],
+                            filter: false
+                        }
+                    ]
+                });
+            } catch (err) {
+                showToast('Impossible de générer le fichier Excel.');
+            } finally {
+                setTimeout(() => { compareExcelBusy = false; }, 800);
+            }
+        }
+
+        document.getElementById('exportCompareExcelBtn').addEventListener('click', exportCompareExcel);
         updateReuseCurrentFileBtn();
     </script>
 </body>
