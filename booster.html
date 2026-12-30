@@ -90,6 +90,36 @@
       margin-bottom: 16px;
       color: #fff;
     }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .card-head h2 { margin-bottom: 0; }
+    .btn-reset, .btn-quiet {
+      min-height: 44px;
+      border-radius: 12px;
+      border: 1px solid #475569;
+      background: transparent;
+      color: #cbd5e1;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 8px 12px;
+    }
+    .btn-reset:hover, .btn-quiet:hover { border-color: #e55300; color: #fff; }
+    .btn-quiet {
+      margin-top: 8px;
+      width: 100%;
+      font-size: 0.85rem;
+    }
+    .btn-quiet[aria-pressed="true"] {
+      background: #e55300;
+      border-color: #e55300;
+      color: #fff;
+    }
+    #joursCustomWrap { margin-top: 8px; }
     .field { margin-bottom: 16px; }
     .field:last-child { margin-bottom: 0; }
     label {
@@ -282,7 +312,10 @@
     </div>
 
     <section class="card" aria-labelledby="saisie-title">
-      <h2 id="saisie-title">Ta situation</h2>
+      <div class="card-head">
+        <h2 id="saisie-title">Ta situation</h2>
+        <button type="button" class="btn-reset" id="btnReset">Réinitialiser</button>
+      </div>
       <div class="form-grid">
         <div class="field">
           <label for="contrat">Heures de contrat / semaine</label>
@@ -303,7 +336,13 @@
             <input type="radio" name="joursSemaine" id="j6" value="6">
             <label for="j6">6</label>
           </div>
-          <span class="hint" id="jours-hint">2 à 6 jours. Sert à convertir les jours en heures.</span>
+          <span class="hint" id="jours-hint">2 à 6 en un clic. Sert à convertir les jours en heures.</span>
+          <button type="button" class="btn-quiet" id="btnAutreJours" aria-pressed="false" aria-controls="joursCustomWrap">Autre valeur (1 à 7)</button>
+          <div id="joursCustomWrap" hidden>
+            <label for="joursCustom">Jours / semaine (cas particulier)</label>
+            <input id="joursCustom" type="text" inputmode="decimal" value="" placeholder="Ex. 2,5" autocomplete="off" aria-describedby="jours-custom-hint">
+            <span class="hint" id="jours-custom-hint">Entre 1 et 7, décimales acceptées.</span>
+          </div>
         </div>
         <div class="field wide">
           <span class="label-like" id="mode-label" style="display:block;font-size:0.85rem;font-weight:700;color:#cbd5e1;margin-bottom:6px;">Saisie de la présence</span>
@@ -544,7 +583,12 @@
     var elContrat = document.getElementById("contrat");
     var elAbs = document.getElementById("joursAbsence");
     var elTrav = document.getElementById("joursTravailles");
+    var elJoursCustom = document.getElementById("joursCustom");
     var elExtra = document.getElementById("heuresExtra");
+    var btnReset = document.getElementById("btnReset");
+    var btnAutreJours = document.getElementById("btnAutreJours");
+    var joursCustomWrap = document.getElementById("joursCustomWrap");
+    var customJoursActive = false;
     var fieldAbsence = document.getElementById("fieldAbsence");
     var fieldTravailles = document.getElementById("fieldTravailles");
     var travHint = document.getElementById("trav-hint");
@@ -571,8 +615,20 @@
     } catch (e) {}
 
     function joursSemaine() {
+      if (customJoursActive) return parseNum(elJoursCustom.value, NaN);
       var checked = document.querySelector('input[name="joursSemaine"]:checked');
       return checked ? Number(checked.value) : 5;
+    }
+
+    function setCustomJours(active) {
+      customJoursActive = !!active;
+      joursCustomWrap.hidden = !customJoursActive;
+      btnAutreJours.setAttribute("aria-pressed", customJoursActive ? "true" : "false");
+      if (customJoursActive) {
+        document.querySelectorAll('input[name="joursSemaine"]').forEach(function (r) {
+          r.checked = false;
+        });
+      }
     }
 
     function modePresence() {
@@ -581,7 +637,8 @@
     }
 
     function joursReferenceMois() {
-      return joursSemaine() * WEEKS_PER_MONTH;
+      var jours = joursSemaine();
+      return isFinite(jours) && jours > 0 ? jours * WEEKS_PER_MONTH : NaN;
     }
 
     function syncModeUi() {
@@ -589,7 +646,12 @@
       fieldAbsence.hidden = worked;
       fieldTravailles.hidden = !worked;
       var ref = joursReferenceMois();
-      travHint.textContent = "Décimales acceptées. Laisse vide pour un mois complet. Mois de référence : " + fmtNum(ref, 2) + " jours (" + joursSemaine() + " × 4,33).";
+      var jours = joursSemaine();
+      if (!isFinite(jours) || !isFinite(ref)) {
+        travHint.textContent = "Décimales acceptées. Laisse vide pour un mois complet. Indique d’abord les jours par semaine.";
+        return;
+      }
+      travHint.textContent = "Décimales acceptées. Laisse vide pour un mois complet. Mois de référence : " + fmtNum(ref, 2) + " jours (" + fmtNum(jours, 2) + " × 4,33).";
     }
 
     function render() {
@@ -607,6 +669,16 @@
       var primes = rawPrimes === "" ? null : parseNum(rawPrimes, NaN);
       if (rawPrimes !== "" && !isFinite(primes)) primes = NaN;
       var mode = modePresence();
+      var jours = joursSemaine();
+
+      if (!isFinite(jours) || jours < 1 || jours > 7) {
+        results.hidden = true;
+        plafondOut.hidden = true;
+        capNote.hidden = true;
+        errorBox.hidden = false;
+        errorBox.textContent = "Indique un nombre de jours par semaine entre 1 et 7.";
+        return;
+      }
 
       if (mode === "travailles" && rawTrav !== "" && !isFinite(trav)) {
         results.hidden = true;
@@ -619,7 +691,7 @@
 
       var out = computeBoost({
         contrat: contrat,
-        joursSemaine: joursSemaine(),
+        joursSemaine: jours,
         mode: mode,
         joursAbsence: mode === "absence" ? (isFinite(abs) ? abs : 0) : 0,
         joursTravailles: mode === "travailles" ? (isFinite(trav) ? trav : 0) : 0,
@@ -757,12 +829,43 @@
         render();
       });
       elPrimes.addEventListener(evt, render);
+      elJoursCustom.addEventListener(evt, render);
       document.querySelectorAll('input[name="joursSemaine"]').forEach(function (r) {
-        r.addEventListener(evt, render);
+        r.addEventListener(evt, function () {
+          setCustomJours(false);
+          render();
+        });
       });
       document.querySelectorAll('input[name="modePresence"]').forEach(function (r) {
         r.addEventListener(evt, render);
       });
+    });
+
+    btnAutreJours.addEventListener("click", function () {
+      if (customJoursActive) {
+        setCustomJours(false);
+        if (!document.querySelector('input[name="joursSemaine"]:checked')) {
+          document.getElementById("j5").checked = true;
+        }
+      } else {
+        setCustomJours(true);
+        elJoursCustom.focus();
+      }
+      render();
+    });
+
+    btnReset.addEventListener("click", function () {
+      elContrat.value = "35";
+      elAbs.value = "0";
+      elTrav.value = "";
+      elJoursCustom.value = "";
+      elExtra.value = "0";
+      elVendus.value = "";
+      elPrimes.value = "";
+      document.getElementById("modeAbsence").checked = true;
+      document.getElementById("j5").checked = true;
+      setCustomJours(false);
+      render();
     });
 
     render();
