@@ -124,13 +124,14 @@
     }
     .seg {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
     }
     .seg input { position: absolute; opacity: 0; pointer-events: none; }
     .seg label {
       margin: 0;
       min-height: 48px;
+      min-width: 0;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -140,6 +141,7 @@
       color: #e2e8f0;
       font-weight: 700;
       cursor: pointer;
+      padding: 0 4px;
     }
     .seg input:checked + label {
       background: #e55300;
@@ -249,6 +251,7 @@
       }
       .form-grid .field { margin-bottom: 0; }
       .form-grid .wide { grid-column: 1 / -1; }
+      .seg { gap: 8px; }
     }
   </style>
 </head>
@@ -277,7 +280,11 @@
         </div>
         <div class="field">
           <span class="label-like" id="jours-label" style="display:block;font-size:0.85rem;font-weight:700;color:#cbd5e1;margin-bottom:6px;">Jours travaillés / semaine</span>
-          <div class="seg" role="radiogroup" aria-labelledby="jours-label">
+          <div class="seg" role="radiogroup" aria-labelledby="jours-label" aria-describedby="jours-hint">
+            <input type="radio" name="joursSemaine" id="j2" value="2">
+            <label for="j2">2</label>
+            <input type="radio" name="joursSemaine" id="j3" value="3">
+            <label for="j3">3</label>
             <input type="radio" name="joursSemaine" id="j4" value="4">
             <label for="j4">4</label>
             <input type="radio" name="joursSemaine" id="j5" value="5" checked>
@@ -285,6 +292,7 @@
             <input type="radio" name="joursSemaine" id="j6" value="6">
             <label for="j6">6</label>
           </div>
+          <span class="hint" id="jours-hint">2 à 6 jours. Sert à convertir les absences en heures.</span>
         </div>
         <div class="field">
           <label for="joursAbsence">Jours d’absence</label>
