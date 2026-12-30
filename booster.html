@@ -151,6 +151,17 @@
     .seg input:focus-visible + label {
       box-shadow: 0 0 0 3px rgba(229, 83, 0, 0.25);
     }
+    .seg-mode {
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .seg-mode label {
+      font-size: 0.85rem;
+      padding: 8px 10px;
+      text-align: center;
+      line-height: 1.25;
+    }
+    .field[hidden] { display: none; }
     .paliers {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -243,7 +254,7 @@
       main { padding: 40px 20px 60px; gap: 24px; }
       .page-title h1 { font-size: 2rem; }
       .paliers { grid-template-columns: repeat(4, 1fr); }
-      .details { grid-template-columns: repeat(5, 1fr); }
+      .details { grid-template-columns: repeat(3, 1fr); }
       .form-grid {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -267,7 +278,7 @@
   <main>
     <div class="page-title">
       <h1>Boost Infinity</h1>
-      <p>Plus tu vends d’Infinity, plus le booster sur tes primes augmente. Les objectifs se proratisent selon tes heures de contrat et tes absences.</p>
+      <p>Plus tu vends d’Infinity, plus le booster sur tes primes augmente. Les objectifs se proratisent selon tes heures de contrat et ta présence.</p>
     </div>
 
     <section class="card" aria-labelledby="saisie-title">
@@ -292,17 +303,32 @@
             <input type="radio" name="joursSemaine" id="j6" value="6">
             <label for="j6">6</label>
           </div>
-          <span class="hint" id="jours-hint">2 à 6 jours. Sert à convertir les absences en heures.</span>
+          <span class="hint" id="jours-hint">2 à 6 jours. Sert à convertir les jours en heures.</span>
         </div>
-        <div class="field">
+        <div class="field wide">
+          <span class="label-like" id="mode-label" style="display:block;font-size:0.85rem;font-weight:700;color:#cbd5e1;margin-bottom:6px;">Saisie de la présence</span>
+          <div class="seg seg-mode" role="radiogroup" aria-labelledby="mode-label" aria-describedby="mode-hint">
+            <input type="radio" name="modePresence" id="modeAbsence" value="absence" checked>
+            <label for="modeAbsence">Jours d’absence</label>
+            <input type="radio" name="modePresence" id="modeTravailles" value="travailles">
+            <label for="modeTravailles">Jours travaillés</label>
+          </div>
+          <span class="hint" id="mode-hint">Un seul mode est utilisé : les absences et les jours travaillés ne se cumulent pas.</span>
+        </div>
+        <div class="field" id="fieldAbsence">
           <label for="joursAbsence">Jours d’absence</label>
           <input id="joursAbsence" type="text" inputmode="decimal" value="0" autocomplete="off" aria-describedby="abs-hint">
           <span class="hint" id="abs-hint">CP, récup, journée entière (décimales acceptées)</span>
         </div>
+        <div class="field" id="fieldTravailles" hidden>
+          <label for="joursTravailles">Jours travaillés dans le mois</label>
+          <input id="joursTravailles" type="text" inputmode="decimal" value="" placeholder="Ex. 15" autocomplete="off" aria-describedby="trav-hint">
+          <span class="hint" id="trav-hint">Décimales acceptées. Mois complet de référence : 21,65 jours (5 × 4,33).</span>
+        </div>
         <div class="field">
           <label for="heuresExtra">Heures à déduire en plus</label>
           <input id="heuresExtra" type="text" inputmode="decimal" value="0" autocomplete="off" aria-describedby="extra-hint">
-          <span class="hint" id="extra-hint">Ex. 1 h de formation sur un jour travaillé</span>
+          <span class="hint" id="extra-hint">Ex. 1 h de formation sur un jour travaillé. Disponible dans les deux modes.</span>
         </div>
         <div class="field wide">
           <label for="infinityVendus">Infinity déjà vendus (optionnel)</label>
@@ -349,6 +375,7 @@
         <h2 id="detail-title">Détail du calcul</h2>
         <div class="details" id="detailGrid"></div>
       </section>
+      <p class="note" id="capNote" hidden>Présence plafonnée à 100 % : les jours travaillés saisis dépassent le mois de référence.</p>
       <p class="note">Attention : une semaine de congés payés correspond aux heures de contrat (35 h pour un temps complet). Le mois de référence est calculé en 4,33 semaines, comme dans le tableau d’origine.</p>
     </div>
   </main>
@@ -376,8 +403,10 @@
       var contrat = input.contrat;
       var joursSemaine = input.joursSemaine;
       var joursAbsence = input.joursAbsence;
+      var joursTravailles = input.joursTravailles;
       var heuresExtra = input.heuresExtra;
       var vendus = input.infinityVendus;
+      var mode = input.mode === "travailles" ? "travailles" : "absence";
 
       if (contrat == null || !isFinite(contrat) || contrat <= 0) {
         return { ok: false, error: "contrat" };
@@ -387,6 +416,7 @@
       }
 
       if (joursAbsence == null || !isFinite(joursAbsence) || joursAbsence < 0) joursAbsence = 0;
+      if (joursTravailles == null || !isFinite(joursTravailles) || joursTravailles < 0) joursTravailles = 0;
       if (heuresExtra == null || !isFinite(heuresExtra) || heuresExtra < 0) heuresExtra = 0;
 
       var hasVendus = vendus != null && vendus !== "" && isFinite(vendus);
@@ -398,9 +428,24 @@
       var hasPrimes = primes != null && primes !== "" && isFinite(primes) && primes >= 0;
 
       var heuresJour = contrat / joursSemaine;
-      var heuresDeduites = Math.max(0, joursAbsence * heuresJour + heuresExtra);
+      var joursReference = joursSemaine * WEEKS_PER_MONTH;
       var heuresTheoriques = contrat * WEEKS_PER_MONTH;
-      var presence = Math.max(0, (heuresTheoriques - heuresDeduites) / heuresTheoriques);
+      var heuresTravaillees;
+      var heuresDeduites;
+      var presenceRaw;
+
+      if (mode === "travailles") {
+        heuresTravaillees = joursTravailles * heuresJour - heuresExtra;
+        heuresDeduites = Math.max(0, heuresTheoriques - Math.max(0, heuresTravaillees));
+        presenceRaw = heuresTheoriques > 0 ? heuresTravaillees / heuresTheoriques : 0;
+      } else {
+        heuresDeduites = Math.max(0, joursAbsence * heuresJour + heuresExtra);
+        heuresTravaillees = Math.max(0, heuresTheoriques - heuresDeduites);
+        presenceRaw = (heuresTheoriques - heuresDeduites) / heuresTheoriques;
+      }
+
+      var presencePlafonnee = presenceRaw > 1;
+      var presence = Math.min(1, Math.max(0, presenceRaw));
       var etc = contrat / BASE_HOURS;
 
       var paliers = PALIERS.map(function (p) {
@@ -443,11 +488,16 @@
 
       return {
         ok: true,
+        mode: mode,
         heuresJour: heuresJour,
         heuresDeduites: heuresDeduites,
+        heuresTravaillees: heuresTravaillees,
         heuresTheoriques: heuresTheoriques,
+        joursReference: joursReference,
+        joursTravailles: mode === "travailles" ? joursTravailles : null,
         etc: etc,
         presence: presence,
+        presencePlafonnee: presencePlafonnee,
         paliers: paliers,
         palierActuel: palierActuel,
         palierActuelLabel: palierActuelLabel,
@@ -493,7 +543,12 @@
 
     var elContrat = document.getElementById("contrat");
     var elAbs = document.getElementById("joursAbsence");
+    var elTrav = document.getElementById("joursTravailles");
     var elExtra = document.getElementById("heuresExtra");
+    var fieldAbsence = document.getElementById("fieldAbsence");
+    var fieldTravailles = document.getElementById("fieldTravailles");
+    var travHint = document.getElementById("trav-hint");
+    var capNote = document.getElementById("capNote");
     var elVendus = document.getElementById("infinityVendus");
     var elPlafond = document.getElementById("plafond");
     var elPrimes = document.getElementById("primesFaites");
@@ -520,10 +575,30 @@
       return checked ? Number(checked.value) : 5;
     }
 
+    function modePresence() {
+      var checked = document.querySelector('input[name="modePresence"]:checked');
+      return checked && checked.value === "travailles" ? "travailles" : "absence";
+    }
+
+    function joursReferenceMois() {
+      return joursSemaine() * WEEKS_PER_MONTH;
+    }
+
+    function syncModeUi() {
+      var worked = modePresence() === "travailles";
+      fieldAbsence.hidden = worked;
+      fieldTravailles.hidden = !worked;
+      var ref = joursReferenceMois();
+      travHint.textContent = "Décimales acceptées. Laisse vide pour un mois complet. Mois de référence : " + fmtNum(ref, 2) + " jours (" + joursSemaine() + " × 4,33).";
+    }
+
     function render() {
+      syncModeUi();
       var contrat = parseNum(elContrat.value, NaN);
       var abs = parseNum(elAbs.value, 0);
       var extra = parseNum(elExtra.value, 0);
+      var rawTrav = String(elTrav.value || "").trim();
+      var trav = rawTrav === "" ? joursReferenceMois() : parseNum(rawTrav, NaN);
       var rawVendus = String(elVendus.value || "").trim();
       var vendus = rawVendus === "" ? null : parseNum(rawVendus, NaN);
       if (rawVendus !== "" && !isFinite(vendus)) vendus = NaN;
@@ -531,11 +606,23 @@
       var rawPrimes = String(elPrimes.value || "").trim();
       var primes = rawPrimes === "" ? null : parseNum(rawPrimes, NaN);
       if (rawPrimes !== "" && !isFinite(primes)) primes = NaN;
+      var mode = modePresence();
+
+      if (mode === "travailles" && rawTrav !== "" && !isFinite(trav)) {
+        results.hidden = true;
+        plafondOut.hidden = true;
+        capNote.hidden = true;
+        errorBox.hidden = false;
+        errorBox.textContent = "Indique un nombre de jours travaillés valide pour calculer les paliers.";
+        return;
+      }
 
       var out = computeBoost({
         contrat: contrat,
         joursSemaine: joursSemaine(),
-        joursAbsence: isFinite(abs) ? abs : 0,
+        mode: mode,
+        joursAbsence: mode === "absence" ? (isFinite(abs) ? abs : 0) : 0,
+        joursTravailles: mode === "travailles" ? (isFinite(trav) ? trav : 0) : 0,
         heuresExtra: isFinite(extra) ? extra : 0,
         infinityVendus: vendus,
         plafond: plafond,
@@ -545,6 +632,7 @@
       if (!out.ok) {
         results.hidden = true;
         plafondOut.hidden = true;
+        capNote.hidden = true;
         errorBox.hidden = false;
         errorBox.textContent = "Indique un nombre d’heures de contrat supérieur à 0 pour calculer les paliers.";
         return;
@@ -552,6 +640,7 @@
 
       errorBox.hidden = true;
       results.hidden = false;
+      capNote.hidden = !out.presencePlafonnee;
 
       var nextBooster = null;
       if (out.vendus != null && out.palierActuelLabel !== "objectifs-nuls") {
@@ -586,7 +675,9 @@
         suiviBox.innerHTML = "";
       } else if (out.palierActuelLabel === "objectifs-nuls") {
         suiviBox.hidden = false;
-        suiviBox.innerHTML = "Présence nulle ce mois-ci : les objectifs passent à 0. Les heures d’absence dépassent le temps théorique du mois.";
+        suiviBox.innerHTML = out.mode === "travailles"
+          ? "Présence nulle ce mois-ci : les objectifs passent à 0. Les jours travaillés et les heures à déduire ne laissent aucune heure retenue."
+          : "Présence nulle ce mois-ci : les objectifs passent à 0. Les heures d’absence dépassent le temps théorique du mois.";
       } else if (out.palierActuelLabel === "aucun") {
         var first = out.paliers[0];
         suiviBox.hidden = false;
@@ -605,13 +696,22 @@
         suiviBox.innerHTML = parts.join(" ");
       }
 
-      var details = [
-        ["Heures / jour", fmtHours(out.heuresJour)],
-        ["Heures déduites", fmtHours(out.heuresDeduites)],
-        ["Heures théoriques du mois", fmtHours(out.heuresTheoriques)],
-        ["Équivalent ETC", fmtNum(out.etc, 3)],
-        ["Taux de présence", fmtPct(out.presence)]
-      ];
+      var details = out.mode === "travailles"
+        ? [
+            ["Heures / jour", fmtHours(out.heuresJour)],
+            ["Jours de référence du mois", fmtNum(out.joursReference, 2)],
+            ["Jours travaillés retenus", fmtNum(out.joursTravailles, 2)],
+            ["Heures théoriques du mois", fmtHours(out.heuresTheoriques)],
+            ["Équivalent ETC", fmtNum(out.etc, 3)],
+            ["Taux de présence", fmtPct(out.presence) + (out.presencePlafonnee ? " (plafonné)" : "")]
+          ]
+        : [
+            ["Heures / jour", fmtHours(out.heuresJour)],
+            ["Heures déduites", fmtHours(out.heuresDeduites)],
+            ["Heures théoriques du mois", fmtHours(out.heuresTheoriques)],
+            ["Équivalent ETC", fmtNum(out.etc, 3)],
+            ["Taux de présence", fmtPct(out.presence)]
+          ];
       detailGrid.innerHTML = details.map(function (d) {
         return '<div><div class="detail-label">' + d[0] + '</div><div class="detail-value">' + d[1] + "</div></div>";
       }).join("");
@@ -649,6 +749,7 @@
     ["input", "change"].forEach(function (evt) {
       elContrat.addEventListener(evt, render);
       elAbs.addEventListener(evt, render);
+      elTrav.addEventListener(evt, render);
       elExtra.addEventListener(evt, render);
       elVendus.addEventListener(evt, render);
       elPlafond.addEventListener(evt, function () {
@@ -657,6 +758,9 @@
       });
       elPrimes.addEventListener(evt, render);
       document.querySelectorAll('input[name="joursSemaine"]').forEach(function (r) {
+        r.addEventListener(evt, render);
+      });
+      document.querySelectorAll('input[name="modePresence"]').forEach(function (r) {
         r.addEventListener(evt, render);
       });
     });
