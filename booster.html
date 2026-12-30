@@ -848,8 +848,13 @@
           document.getElementById("j5").checked = true;
         }
       } else {
+        var current = document.querySelector('input[name="joursSemaine"]:checked');
+        if (String(elJoursCustom.value || "").trim() === "") {
+          elJoursCustom.value = current ? current.value : "5";
+        }
         setCustomJours(true);
         elJoursCustom.focus();
+        elJoursCustom.select();
       }
       render();
     });
