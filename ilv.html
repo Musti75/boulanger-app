@@ -7,9 +7,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <!-- APP_BUILD : garder identique dans ilv.html, test1.html, index.html et version.json -->
+  <!-- APP_BUILD : garder identique dans ilv.html, test1.html, index.html, index(privé).html, booster.html et version.json -->
   <script>
-    window.APP_BUILD = "20261223-1";
+    window.APP_BUILD = "20261230-1";
     (function () {
       var BUILD = window.APP_BUILD;
       var HOST = "musti75.github.io";
@@ -81,7 +81,7 @@
         var links = document.querySelectorAll("a[href]");
         for (var i = 0; i < links.length; i++) {
           var href = links[i].getAttribute("href");
-          if (href === "ilv.html" || href === "test1.html" || href === "index.html") {
+          if (href === "ilv.html" || href === "test1.html" || href === "index.html" || href === "booster.html") {
             links[i].setAttribute("href", window.appPageUrl(href));
           }
         }

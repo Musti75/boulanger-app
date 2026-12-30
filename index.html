@@ -6,9 +6,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <!-- APP_BUILD : garder identique dans ilv.html, test1.html, index.html et version.json -->
+  <!-- APP_BUILD : garder identique dans ilv.html, test1.html, index.html, index(privé).html, booster.html et version.json -->
   <script>
-    window.APP_BUILD = "20261223-1";
+    window.APP_BUILD = "20261230-1";
     (function () {
       var BUILD = window.APP_BUILD;
       var HOST = "musti75.github.io";
@@ -80,7 +80,7 @@
         var links = document.querySelectorAll("a[href]");
         for (var i = 0; i < links.length; i++) {
           var href = links[i].getAttribute("href");
-          if (href === "ilv.html" || href === "test1.html" || href === "index.html") {
+          if (href === "ilv.html" || href === "test1.html" || href === "index.html" || href === "booster.html") {
             links[i].setAttribute("href", window.appPageUrl(href));
           }
         }
@@ -132,6 +132,35 @@
       var versionUrl = location.hostname === HOST && !controlled
         ? "https://api.github.com/repos/" + REPO + "/contents/version.json?ref=main"
         : new URL("version.json?t=" + Date.now(), location.href).href;
+
+      document.addEventListener("click", function (event) {
+        if (location.hostname !== HOST) return;
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        var link = event.target && event.target.closest ? event.target.closest("a[href]") : null;
+        if (!link) return;
+        var target;
+        try { target = new URL(link.getAttribute("href"), location.href); } catch (e) { return; }
+        if (target.origin !== location.origin) return;
+        if ((target.pathname.split("/").pop() || "") !== "booster.html") return;
+        event.preventDefault();
+        fetch("https://api.github.com/repos/" + REPO + "/contents/booster.html?ref=main", {
+          cache: "no-store",
+          headers: { "Accept": "application/vnd.github+json" }
+        }).then(function (response) {
+          return response.ok ? response.json() : null;
+        }).then(function (data) {
+          if (!data || !data.content) throw new Error("api");
+          var html = decodeB64(data.content);
+          if (html.indexOf("APP_BUILD") === -1) throw new Error("html");
+          history.pushState({}, "", window.appPageUrl("booster.html"));
+          document.open();
+          document.write(html);
+          document.close();
+        }).catch(function () {
+          location.href = link.href;
+        });
+      });
+
       fetch(versionUrl, {
         cache: "no-store",
         headers: location.hostname === HOST && !controlled ? { "Accept": "application/vnd.github+json" } : {}
