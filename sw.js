@@ -1,5 +1,5 @@
-/* Met à jour ilv.html, test1.html et index.html sans passer par le cache
-   de 10 minutes de GitHub Pages. Ne lit ni n'écrit localStorage. */
+/* Met à jour ilv.html, test1.html, index.html, index(privé).html et booster.html
+   sans passer par le cache de 10 minutes de GitHub Pages. Ne lit ni n'écrit localStorage. */
 var REPO = "Musti75/boulanger-app";
 var TTL = 120000;
 var memory = Object.create(null);
@@ -7,6 +7,8 @@ var memory = Object.create(null);
 var PAGES = {
   "": "index.html",
   "index.html": "index.html",
+  "index(privé).html": "index(privé).html",
+  "booster.html": "booster.html",
   "ilv.html": "ilv.html",
   "test1.html": "test1.html",
   "version.json": "version.json"
